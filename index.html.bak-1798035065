@@ -1,0 +1,2815 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>潮汐群島｜巡海調查隊</title>
+
+<style id="fieldCSS">
+:root{
+ --ink:#152e3e;
+ --rice:#fff4d8;
+ --gold:#ffd785;
+ --red:#af4535;
+ --serif:"Songti TC","Noto Serif CJK TC",serif;
+}
+
+body{
+ background:#132d3e;
+ color:var(--ink);
+}
+
+#boot{
+ position:fixed;
+ z-index:9;
+ inset:36% 8% auto;
+ color:var(--rice);
+ text-align:center;
+ font-size:20px;
+}
+
+button{
+ border-radius:8px;
+ background:#163241ee;
+ box-shadow:0 2px 4px #132b4033;
+}
+
+button:hover{
+ filter:brightness(1.15);
+}
+
+#view:after{
+ content:"";
+ position:absolute;
+ inset:0;
+ pointer-events:none;
+ background:linear-gradient(
+  180deg,
+  #0828364d,
+  transparent 22%,
+  transparent 74%,
+  #09283666
+ );
+}
+
+body.intro #view:after{
+ background:linear-gradient(
+  90deg,
+  #102f43eb,
+  #102f4380 29%,
+  transparent 61%
+ );
+}
+
+/* 開始畫面 */
+
+#cover{
+ top:50%;
+ left:6%;
+ transform:translateY(-50%);
+ color:var(--rice);
+}
+
+#cover small{
+ display:block;
+ font-size:12px;
+ letter-spacing:.35em;
+ color:#ffda91;
+}
+
+#cover h1{
+ font:900 clamp(46px,6.3vw,102px)/1.2 var(--serif);
+ letter-spacing:.075em;
+ margin:15px 0;
+}
+
+#crest{
+ width:90px;
+ color:var(--gold);
+ display:block;
+ margin-bottom:14px;
+}
+
+#cover p{
+ margin:0 0 35px;
+ font:600 19px var(--serif);
+ letter-spacing:.38em;
+}
+
+#start,#mission,#zone,#book,#snap,#go{
+ clip-path:polygon(
+  2% 4%,
+  94% 0,
+  100% 7%,
+  98% 22%,
+  100% 30%,
+  98% 90%,
+  93% 89%,
+  96% 100%,
+  2% 96%,
+  0 80%,
+  2% 65%,
+  0 31%
+ );
+}
+
+#start{
+ min-width:200px;
+ background:#ffe2a1;
+ letter-spacing:.2em;
+}
+
+#start:enabled:after{
+ content:"　❯";
+}
+
+/* 角色資訊 */
+
+header{
+ top:18px;
+}
+
+#hud2 button{
+ z-index:3;
+}
+
+#tools{
+ z-index:4;
+}
+
+#pointer{
+ z-index:2;
+}
+
+#avatar{
+ width:65px;
+ height:65px;
+ border:3px solid var(--rice);
+ z-index:2;
+ box-shadow:0 0 0 3px #1a3c4f;
+}
+
+#zone{
+ font:900 22px var(--serif);
+ letter-spacing:.13em;
+ color:var(--rice);
+ background:#142e3de8;
+ padding:10px 23px 10px 48px;
+}
+
+#score{
+ color:white;
+ background:transparent;
+ text-shadow:0 2px 4px #091821;
+ font-size:14px;
+ box-shadow:none;
+}
+
+#sound,#reset{
+ background:#132d41cc;
+ font-size:13px;
+ border-radius:30px;
+}
+
+/* 章節任務 */
+
+#mission{
+ position:absolute;
+ left:18px;
+ top:98px;
+ background:#102d40df;
+ padding:14px 24px;
+ color:#fff6dd;
+ text-align:left;
+ max-width:40vw;
+ min-width:232px;
+ font-size:13px;
+}
+
+#mission b{
+ font:700 19px var(--serif);
+ display:block;
+ margin:4px 0;
+}
+
+#mission small{
+ color:var(--gold);
+ letter-spacing:.2em;
+}
+
+#progress{
+ height:4px;
+ margin:8px 0 0;
+ background:#ffffff22;
+}
+
+#progress i{
+ height:100%;
+ background:var(--gold);
+ display:block;
+ transition:width .25s;
+}
+
+/* 即時小地圖 */
+
+#radar{
+ position:absolute;
+ left:24px;
+ bottom:29px;
+ width:156px;
+ padding:0;
+ line-height:0;
+ border-radius:50%;
+ background:#173b4b;
+ border:3px solid #ffedc7;
+ box-shadow:
+  0 0 0 4px #193448b8,
+  0 5px 20px #04182055;
+}
+
+#chart{
+ width:100%;
+ border-radius:50%;
+}
+
+#bearing{
+ position:absolute;
+ top:18px;
+ left:50%;
+ transform:translateX(-50%);
+ color:white;
+ letter-spacing:3px;
+ pointer-events:none;
+ text-shadow:0 2px 4px #0d243c;
+ font-weight:800;
+}
+
+/* 鏡頭控制 */
+
+#lens{
+ top:24%;
+ right:16px;
+ gap:5px;
+}
+
+#lens button{
+ font-size:13px;
+ border-radius:20px;
+ padding:7px 12px;
+}
+
+#tasks{
+ display:none;
+}
+
+footer{
+ left:203px;
+ bottom:23px;
+ align-items:flex-end;
+}
+
+#tip{
+ max-width:42vw;
+ color:#fff9e6;
+ font-size:13px;
+ background:#112e42c9;
+ padding:8px 14px;
+ border-radius:7px;
+}
+
+#go{
+ color:var(--ink);
+ font-size:16px;
+ min-width:110px;
+}
+
+#tools{
+ position:absolute;
+ right:18px;
+ bottom:83px;
+ display:flex;
+ gap:7px;
+}
+
+#book,#snap{
+ padding:12px 19px;
+}
+
+#snap{
+ background:#a44130;
+ color:white;
+}
+
+#msg{
+ top:14%;
+ max-width:62%;
+ font-size:14px;
+}
+
+#tags .tag{
+ border-radius:12px;
+ background:#173446e6;
+ border:1px solid #ffedbe70;
+}
+
+#pointer{
+ position:absolute;
+ left:50%;
+ top:24%;
+ color:#fff3c6;
+ pointer-events:none;
+ font:bold 15px var(--serif);
+ text-align:center;
+ text-shadow:
+  0 2px 5px #08172a,
+  0 0 4px #16252d;
+ transform:translate(-50%,-100%);
+}
+
+#pointer strong{
+ display:block;
+ color:#ffe082;
+ font-size:24px;
+}
+
+/* 調查手帳 */
+
+dialog{
+ background:
+  repeating-linear-gradient(
+   4deg,
+   #8a540409 0 1px,
+   transparent 1px 5px
+  ),
+  #fff4dd;
+ border:3px solid #fbefd7;
+ outline:1px solid #806a4290;
+ outline-offset:-9px;
+ border-radius:13px;
+ padding:26px;
+}
+
+dialog h2{
+ font:900 25px var(--serif);
+ letter-spacing:.1em;
+}
+
+dialog::backdrop{
+ background:#0a2139a8;
+ backdrop-filter:blur(4px);
+}
+
+#answers button{
+ border-radius:6px;
+}
+
+#journal{
+ width:min(700px,94vw);
+}
+
+#journal .row{
+ justify-content:space-between;
+}
+
+#tabs{
+ display:flex;
+ gap:5px;
+ margin:16px 0 12px;
+}
+
+#tabs button{
+ flex:1;
+ padding:8px 4px;
+ border-radius:4px;
+}
+
+#tabs .gold{
+ background:var(--red);
+ color:white;
+}
+
+#pages{
+ display:grid;
+ gap:7px;
+}
+
+#pages button{
+ text-align:left;
+}
+
+#pages article{
+ padding:10px 12px;
+ border-bottom:1px solid #76441d42;
+ background:#bd8b4212;
+}
+
+#pages p{
+ margin:2px 0 8px;
+}
+
+#pages b{
+ color:#a34230;
+}
+
+#jobs{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:7px;
+}
+
+#journal small{
+ color:#816847;
+ letter-spacing:.22em;
+}
+
+/* 響應式畫面 */
+
+@media(max-width:1000px){
+ #bearing{display:none}
+
+ #score{
+  font-size:12px;
+  padding:5px;
+ }
+}
+
+@media(max-width:760px),(max-height:540px){
+
+ #cover{
+  top:auto;
+  bottom:9%;
+  transform:none;
+ }
+
+ #cover h1{font-size:42px}
+ #crest{width:55px}
+ #cover p{margin-bottom:14px}
+
+ #avatar{
+  width:45px;
+  height:45px;
+ }
+
+ #zone{
+  font-size:15px;
+  padding:6px 10px 6px 33px;
+  margin-left:-31px;
+ }
+
+ #sound,#reset{
+  font-size:10px;
+  padding:6px;
+ }
+
+ #mission{
+  left:6px;
+  top:62px;
+  max-width:53vw;
+  min-width:0;
+  font-size:11px;
+  padding:8px 14px;
+ }
+
+ #mission b{font-size:15px}
+ #mission small{font-size:9px}
+
+ #progress{margin-top:5px}
+
+ #radar{
+  width:101px;
+  bottom:14px;
+  left:12px;
+ }
+
+ #tools{
+  bottom:58px;
+  right:8px;
+ }
+
+ #book,#snap{
+  font-size:12px;
+  padding:9px 11px;
+ }
+
+ #lens{
+  right:5px;
+  top:22%;
+  gap:4px;
+ }
+
+ #lens button{
+  font-size:11px;
+  padding:6px 9px;
+ }
+
+ #go{
+  min-width:80px;
+  font-size:13px;
+ }
+
+ footer{
+  left:auto;
+  right:7px;
+  bottom:12px;
+ }
+
+ #tip{display:none}
+
+ #msg{
+  top:30%;
+  font-size:12px;
+ }
+
+ #score{font-size:10px}
+ #journal{padding:18px}
+
+ #jobs button{
+  font-size:13px;
+ }
+}
+
+@media(max-height:500px){
+
+ #lens{
+  top:64px;
+  display:flex;
+  flex-direction:row;
+  flex-wrap:wrap;
+  max-width:222px;
+  justify-content:end;
+ }
+
+ #radar{width:84px}
+ #mission{top:58px}
+ #msg{top:12%}
+ #crest{display:none}
+}
+</style>
+</head>
+
+<body class="intro">
+
+<div id="boot">
+ 正在展開群島海圖……
+</div>
+
+<section id="hud2" hidden>
+
+ <button id="mission">
+  <small id="timeMark"></small>
+  <b id="next"></b>
+  <span id="tally"></span>
+  <div id="progress">
+   <i id="fill"></i>
+  </div>
+ </button>
+
+ <button id="radar" aria-label="打開調查手帳">
+  <canvas id="chart" width="340" height="340"></canvas>
+ </button>
+
+ <div id="bearing"></div>
+
+ <div id="pointer"></div>
+
+ <div id="tools">
+  <button id="book">調查手帳 J</button>
+  <button id="snap">觀察 F</button>
+ </div>
+
+</section>
+
+<dialog id="journal">
+
+ <div class="row">
+  <div>
+   <small>FIELD JOURNAL</small>
+   <h2 id="isleTitle"></h2>
+  </div>
+  <button id="leave">返回</button>
+ </div>
+
+ <div id="tabs"></div>
+ <div id="pages"></div>
+
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<script>
+"use strict";
+
+let united="";
+
+// =====================================
+// 01. 載入既有遊戲
+// =====================================
+
+async function launch(){
+
+ const r=await fetch("./core.html",{
+  cache:"no-store"
+ });
+
+ if(!r.ok){
+  throw Error("找不到 core.html");
+ }
+
+ const doc=new DOMParser().parseFromString(
+  await r.text(),
+  "text/html"
+ );
+
+ const code=[...doc.scripts].find(s=>
+  s.textContent.includes("function stroll(")&&
+  s.textContent.includes("function enter(")
+ );
+
+ if(!code||!doc.querySelector("#closet")){
+  throw Error(
+   "請使用有衣櫃、島民巡走的上一版遊戲。"
+  );
+ }
+
+ if(!window.THREE){
+  throw Error(
+   "Three.js 載入失敗，請檢查網路。"
+  );
+ }
+
+ // 建立完整單一 HTML 原始碼
+ const close="<"+"/script>";
+
+ united=
+  '<!doctype html>'+
+  '<html lang="zh-Hant">'+
+  '<head>'+
+  '<meta charset="utf-8">'+
+  '<meta name="viewport" content="width=device-width,initial-scale=1">'+
+  '<title>潮汐群島</title>'+
+
+  doc.querySelector("style").outerHTML+
+
+  document.getElementById("fieldCSS").outerHTML+
+
+  '</head><body class="intro">'+
+
+  doc.querySelector("main").outerHTML+
+
+  document.getElementById("hud2").outerHTML+
+
+  document.getElementById("journal").outerHTML+
+
+  document.querySelector("script[src]").outerHTML+
+
+  "<script>"+
+  code.textContent+
+  close+
+
+  "<script>let united='';"+
+  upgrade.toString()+
+  ";upgrade();"+
+  close+
+
+  "</body></html>";
+
+ document.head.prepend(
+  doc.querySelector("style")
+ );
+
+ document.body.prepend(
+  doc.querySelector("main")
+ );
+
+ const src=document.createElement("script");
+
+ src.textContent=code.textContent;
+
+ document.body.append(src);
+
+ upgrade();
+
+ document.getElementById("boot").remove();
+}
+
+// =====================================
+// 02. 新版遊戲系統
+// =====================================
+
+function upgrade(){
+
+// =====================================
+// 03. 地面高度計算
+// =====================================
+
+const floorAt=(i,x,z)=>
+ z>9.75&&Math.abs(x)<.8
+  ?.895
+  :height(i,x,z);
+
+const stride=r=>1.40+1.08*r;
+
+// =====================================
+// 04. 全新人物走路骨架
+// =====================================
+
+pose=function(
+ a,
+ t,
+ phase=0,
+ w=0,
+ r=0
+){
+
+ const main=a===hero;
+
+ const player=main
+  ?P
+  :a.p.parent.position;
+
+ const theta=a.p.rotation.y;
+
+ const s=2*PI*phase;
+
+ const walk=main
+  ?w
+  :Math.min(1,w/.73);
+
+ const span=main
+  ?stride(r)
+  :1.17;
+
+ const contact=.56-.21*r;
+
+ const legs=[];
+
+ let top=1.048;
+
+ // 分別計算左右腳的地面接觸
+ for(let j=0;j<2;j++){
+
+  const side=j?1:-1;
+
+  const f=(phase+.5*j)%1;
+
+  const u=clamp(
+   (f-contact)/(1-contact),
+   0,
+   1
+  );
+
+  const up=sin(PI*u)**2;
+
+  const z=walk*span*(
+   contact/2-f+smooth(u)
+  );
+
+  const x=side*.102;
+
+  const y=level<0||trip
+   ?0
+   :floorAt(
+    level,
+    player.x+
+     cos(theta)*x+
+     sin(theta)*z,
+    player.z-
+     sin(theta)*x+
+     cos(theta)*z
+   )-player.y;
+
+  const ankle=
+   .128+
+   walk*clamp(y,-.18,.18)+
+   walk*up*(.117+.207*r);
+
+  top=Math.min(
+   top,
+   ankle+Math.sqrt(
+    Math.max(
+     .001,
+     (.92-walk*.004)**2-z*z
+    )
+   )
+  );
+
+  legs.push({
+   z,
+   ankle,
+   u,
+   up,
+   side
+  });
+ }
+
+ // 髖部上下起伏
+ const hip=Math.min(
+  top,
+
+  1.048-walk*(
+   .045+
+   .066*r+
+   (.033+.057*r)*cos(2*s-.36)
+  )
+ );
+
+ a.hip.position.set(
+  -.029*walk*sin(s),
+  hip,
+  0
+ );
+
+ // 走路時稍微前傾
+ const lean=walk*(.046+.167*r);
+
+ a.body.rotation.set(
+  lean+.008*sin(t*2.4),
+  -.122*walk*cos(s),
+  .024*walk*sin(s)
+ );
+
+ // 頭部保持相對穩定
+ a.head.rotation.set(
+  -lean*.82+.014*sin(2*t),
+  .05*sin(1.5*t)+.078*walk*cos(s),
+  0
+ );
+
+ // 圍巾與頭髮擺動
+ a.scarf.rotation.x=
+  .06*sin(t*3)+
+  walk*(
+   .6+
+   .25*r+
+   .1*sin(2*s)
+  );
+
+ a.tail.rotation.x=
+  .055*sin(t*3)+
+  walk*(
+   .2+
+   .12*cos(2*s)
+  );
+
+ legs.forEach(({
+  z,
+  ankle,
+  u,
+  up,
+  side
+ },j)=>{
+
+  const {
+   leg,
+   knee,
+   foot
+  }=a.legs[j];
+
+  const {
+   arm,
+   elbow
+  }=a.arms[j];
+
+  const h=hip-ankle;
+
+  // 停下來時膝蓋完全伸直
+  const k=walk<.001
+   ?0
+   :Math.acos(
+    clamp(
+     hypot(h,z)/.92,
+     0,
+     1
+    )
+   );
+
+  // 大腿
+  leg.rotation.x=
+   -Math.atan2(z,h)-k;
+
+  // 小腿
+  knee.rotation.x=2*k;
+
+  // 腳底落地與腳尖離地
+  foot.rotation.x=
+   -leg.rotation.x-
+   2*k+
+   walk*(.25+.39*r)*
+   up*cos(PI*u);
+
+  // 左右手自然擺動
+  arm.rotation.z=
+   side*(.14+.045*walk);
+
+  arm.rotation.x=
+   .09+
+   .025*sin(2*t+side)+
+   walk*(.33+.31*r)*
+   cos(s+j*PI-.12)+
+   walk*r*.29;
+
+  elbow.rotation.x=
+   -.17-
+   walk*(.19+.69*r);
+
+ });
+};
+
+// =====================================
+// 05. 玩家移動與轉身
+// =====================================
+
+const journal=$("journal");
+
+let target=null;
+let lastAt=0;
+
+move=function(dt){
+
+ if(journal.open)return 0;
+
+ const held=(a,b)=>
+  Number(keys.has(a)||keys.has(b));
+
+ const h=
+  held("d","arrowright")-
+  held("a","arrowleft");
+
+ const v=
+  held("s","arrowdown")-
+  held("w","arrowup");
+
+ let x=
+  h*cos(angle)+v*sin(angle);
+
+ let z=
+  v*cos(angle)-h*sin(angle);
+
+ // 自動導航
+ if(dest){
+
+  while(
+   route.length&&
+   gap(P,route[0])<.018
+  ){
+   route.shift();
+  }
+
+  if(!route.length){
+
+   dest=null;
+
+  }else{
+
+   while(
+    route.length>1&&
+    clear(P,route[1])
+   ){
+    route.shift();
+   }
+
+   x=route[0].x-P.x;
+   z=route[0].z-P.z;
+  }
+ }
+
+ const len=hypot(x,z);
+
+ const old=P.clone();
+
+ // 走路和跑步平滑轉換
+ blend=damp(
+  blend,
+  running?1:0,
+  6.5,
+  dt
+ );
+
+ const vmax=
+  (1.48+2.42*blend)*
+  (bag?.90:1);
+
+ let turn=0;
+
+ if(len>.001){
+
+  const delta=
+   Math.atan2(x,z)-
+   hero.p.rotation.y;
+
+  turn=Math.atan2(
+   sin(delta),
+   cos(delta)
+  );
+
+  hero.p.rotation.y+=clamp(
+   turn,
+   -dt*8.4,
+   dt*8.4
+  );
+ }
+
+ // 轉身時減速
+ speed=damp(
+  speed,
+  len>.001
+   ?vmax*Math.max(0,cos(turn))
+   :0,
+  12,
+  dt
+ );
+
+ if(len>.001){
+
+  const d=Math.min(
+   speed*dt,
+   dest?len:Infinity
+  )*Math.max(0,cos(turn));
+
+  const n=Math.ceil(d/.04);
+
+  for(let j=0;j<n;j++){
+
+   const X=P.x+x*d/len/n;
+
+   const Z=P.z+z*d/len/n;
+
+   if(free(X,Z)){
+
+    P.x=X;
+    P.z=Z;
+
+   }else if(free(X,P.z)){
+
+    P.x=X;
+
+   }else if(free(P.x,Z)){
+
+    P.z=Z;
+   }
+  }
+
+  P.y=floorAt(
+   level,
+   P.x,
+   P.z
+  );
+ }
+
+ // 使用實際移動距離計算步伐
+ const traveled=gap(old,P);
+
+ cycle=(
+  cycle+traveled/stride(blend)
+ )%1;
+
+ const npc=items.find(o=>o.npc);
+
+ if(gap(P,npc)>2){
+  quiet=false;
+ }
+
+ if(
+  !npc.done&&
+  !quiet&&
+  gap(P,npc)<1.54&&
+  (!dest||dest===npc)
+ ){
+  ask(npc);
+ }
+
+ const o=near();
+
+ $("go").textContent=!o
+  ?"互動 E"
+  :(
+   pickup(o)
+    ?"撿起"
+    :o.exit
+    ?"搭船"
+    :o.npc
+    ?"答題"
+    :o.j>=3
+    ?"投放"
+    :o.name
+  )+" E";
+
+ return clamp(
+  traveled/(dt*vmax||1),
+  0,
+  1
+ );
+};
+
+// =====================================
+// 06. 改善 NPC 的步伐
+// =====================================
+
+const oldStroll=stroll;
+
+stroll=function(t,dt){
+
+ if(journal.open)return;
+
+ const npc=items.find(
+  o=>o.npc
+ );
+
+ const prev=npc.walk?.phase||0;
+
+ const old={
+  x:npc.x,
+  z:npc.z
+ };
+
+ oldStroll(t,dt);
+
+ npc.walk.phase=(
+  prev+gap(old,npc)/1.17
+ )%1;
+};
+
+// =====================================
+// 07. 原創野生生物
+// =====================================
+
+const species=[
+
+ [
+  "霞羽蝶",
+  -4.1,
+  1.2,
+  0xf486a0,
+  "花粉附在翅緣，飛過花叢時像撒下一層細金粉。"
+ ],
+
+ [
+  "浪花蜓",
+  2.5,
+  5.2,
+  0x64deef,
+  "翅尖會反射海面的光。退潮時常在潮池上方停飛。"
+ ],
+
+ [
+  "蜜燈蛾",
+  -1.1,
+  5.3,
+  0xffba38,
+  "風勢減弱時會靠近金色的草穗，尾端發出暖光。"
+ ]
+
+].map(([name,x,z,color,note],i)=>{
+
+ const m=G(roots[i]);
+
+ const wings=[];
+
+ // 身體
+ S(
+  m,navy,
+  0,0,0,
+  .055,.068,
+  i===1?.32:.15
+ );
+
+ // 頭部
+ S(
+  m,gold,
+  0,.018,.12,
+  .078,.074,.076
+ );
+
+ // 螢光尾部
+ if(i===2){
+
+  S(
+   m,0xffe964,
+   0,0,-.17,
+   .095,.08,.1
+  );
+ }
+
+ for(const side of [-1,1]){
+
+  const q=G(m);
+
+  wings.push(q);
+
+  for(const j of [-1,1]){
+
+   const u=G(
+    q,0,0,j*.045
+   );
+
+   u.rotation.y=-side*j*.48;
+
+   const len=i===1
+    ?.35
+    :j>0?.26:.19;
+
+   const b=i===1?.073:.143;
+
+   // 翅膀外框
+   S(
+    u,navy,
+    side*len,0,0,
+    len,.02,b
+   );
+
+   // 翅膀顏色
+   S(
+    u,color,
+    side*len,.011,0,
+    len*.89,.019,b*.85
+   );
+
+   // 翅膀斑紋
+   S(
+    u,white,
+    side*len*1.52,.024,0,
+    .041,.014,.042
+   );
+  }
+
+  // 觸角
+  C(
+   m,navy,
+   .045*side,.084,.14,
+   .009,.15
+  ).rotation.z=-side*.58;
+ }
+
+ return {
+  name,
+  x,
+  z,
+  m,
+  wings,
+  note,
+  photo:"",
+  wild:true
+ };
+});
+
+// =====================================
+// 08. 飛行海鳥
+// =====================================
+
+const birds=[];
+
+for(let i=0;i<9;i++){
+
+ const p=G(world);
+
+ S(
+  p,white,
+  0,0,0,
+  .1,.095,.29
+ );
+
+ const pair=[-1,1].map(j=>{
+
+  const wing=G(p);
+
+  S(
+   wing,white,
+   .36*j,0,0,
+   .42,.046,.14
+  );
+
+  S(
+   wing,navy,
+   .73*j,0,0,
+   .14,.032,.085
+  );
+
+  return wing;
+ });
+
+ birds.push({
+  p,
+  pair
+ });
+}
+
+// =====================================
+// 09. 碼頭旗幟
+// =====================================
+
+const flags=[];
+
+roots.forEach((p,i)=>{
+
+ for(const sign of [-1,1]){
+
+  const g=G(
+   p,
+   sign*1.12,
+   .9,
+   12
+  );
+
+  C(
+   g,wood,
+   0,1.25,0,
+   .051,2.5
+  );
+
+  S(
+   g,gold,
+   0,2.54,0,
+   .088,.102,.088
+  );
+
+  const q=G(g,0,2.27,0);
+
+  flags.push(q);
+
+  B(
+   q,
+   [
+    0xc64a59,
+    0x367fac,
+    0xcb8231
+   ][i],
+   .47*sign,
+   0,
+   0,
+   .94,.52,.035
+  );
+
+  B(
+   q,white,
+   .42*sign,
+   0,
+   0,
+   .23,.23,.043
+  ).rotation.z=PI/4;
+ }
+});
+
+// =====================================
+// 10. 生態攝影小遊戲
+// =====================================
+
+const caught=()=>
+ species.filter(a=>a.photo).length;
+
+let shot=null;
+
+const sight=new T.PerspectiveCamera(
+ 34,
+ 1,
+ .02,
+ 100
+ );
+
+const capture=document.createElement(
+ "canvas"
+);
+
+capture.width=480;
+capture.height=320;
+
+capture.style.cssText=
+ "width:100%;"+
+ "border-radius:8px;"+
+ "display:block";
+
+const pen=capture.getContext("2d");
+
+const raw=capture.cloneNode();
+
+const clean=raw.getContext("2d");
+
+function observe(){
+
+ if(!active()||journal.open)return;
+
+ const a=species[level];
+
+ if(gap(P,a)>2.75){
+
+  track(a);
+
+  say(
+   "正在接近"+a.name+
+   "，抵達後再按 F"
+  );
+
+  return;
+ }
+
+ dest=null;
+
+ target=a;
+
+ shot=a;
+
+ a.ready=false;
+
+ modal(
+  "生態攝影　"+a.name,
+  "當白色指針進入金色區域，按 F 或點下快門。"
+ );
+
+ $("story").after(capture);
+
+ button(
+  "拍攝 F",
+  shutter,
+  true
+ );
+
+ button(
+  "退出觀察",
+  ()=>{
+   shot=null;
+   capture.remove();
+   box.close();
+  }
+ );
+}
+
+function shutter(){
+
+ if(
+  !shot||
+  !box.open||
+  !shot.ready
+ ){
+  return;
+ }
+
+ if(Math.abs(shot.offset)>.21){
+
+  feedback(
+   "差一點！等指針回到中央再拍。",
+   false
+  );
+
+  return;
+ }
+
+ const a=shot;
+
+ a.photo=raw.toDataURL(
+  "image/jpeg",
+  .9
+ );
+
+ shot=null;
+ target=null;
+
+ capture.remove();
+
+ modal(
+  "已收錄 · "+a.name,
+  a.note+
+  "\n\n群島圖鑑　"+
+  caught()+
+  " / 3"+
+  (
+   caught()===3
+    ?"　獲得金羽光環！"
+    :""
+  )
+ );
+
+ const pic=new Image();
+
+ pic.src=a.photo;
+
+ pic.style.cssText=
+  capture.style.cssText;
+
+ $("answers").append(pic);
+
+ button(
+  "繼續調查",
+  ()=>box.close(),
+  true
+ );
+
+ feel("joy");
+
+ beep();
+
+ refresh();
+}
+
+function photograph(t,render){
+
+ const a=shot;
+
+ const center=a.m.getWorldPosition(
+  new V()
+ );
+
+ const lookFrom=hero.p
+  .getWorldPosition(new V())
+  .sub(center);
+
+ lookFrom.y=0;
+
+ if(lookFrom.lengthSq()<.01){
+  lookFrom.z=1;
+ }
+
+ sight.aspect=cam.aspect;
+
+ sight.updateProjectionMatrix();
+
+ sight.position.copy(center).add(
+  lookFrom.normalize().multiplyScalar(
+   2.55/Math.min(
+    cam.aspect/1.5,
+    1
+   )
+  )
+ );
+
+ sight.position.y+=1.35;
+
+ sight.lookAt(center);
+
+ const hide=hero.p.visible;
+
+ hero.p.visible=false;
+ eco.visible=false;
+
+ render(world,sight);
+
+ hero.p.visible=hide;
+ eco.visible=hide;
+
+ const w=Math.min(
+  canvas.width,
+  canvas.height*1.5
+ );
+
+ const h=w/1.5;
+
+ pen.drawImage(
+  canvas,
+  (canvas.width-w)/2,
+  (canvas.height-h)/2,
+  w,h,
+  0,0,
+  480,320
+ );
+
+ // 儲存沒有攝影框的乾淨畫面
+ clean.drawImage(
+  capture,
+  0,0
+ );
+
+ a.offset=sin(
+  t*(1.65+level*.27)
+ );
+
+ a.ready=true;
+
+ // 攝影挑戰進度條
+ pen.fillStyle="#123045dd";
+
+ pen.fillRect(
+  40,275,
+  400,22
+ );
+
+ pen.fillStyle="#ffcb5a";
+
+ pen.fillRect(
+  198,275,
+  84,22
+ );
+
+ pen.fillStyle="#fff";
+
+ pen.fillRect(
+  237+200*a.offset,
+  268,
+  6,
+  36
+ );
+
+ // 對焦框
+ pen.strokeStyle="#fff";
+
+ pen.lineWidth=2;
+
+ for(const j of [-1,1]){
+  for(const k of [-1,1]){
+
+   pen.beginPath();
+
+   pen.moveTo(
+    240+j*95,
+    148+k*80
+   );
+
+   pen.lineTo(
+    240+j*125,
+    148+k*80
+   );
+
+   pen.lineTo(
+    240+j*125,
+    148+k*50
+   );
+
+   pen.stroke();
+  }
+ }
+}
+
+// =====================================
+// 11. 特殊收集獎勵
+// =====================================
+
+const crown=G(
+ hero.p,
+ 0,2.38,0
+);
+
+for(let j=0;j<9;j++){
+
+ const q=G(crown);
+
+ q.rotation.y=j*2*PI/9;
+
+ R(
+  q,gold,
+  .24,0,0,
+  .036,
+  j%3?.035:.078,
+  .036
+ );
+}
+
+crown.visible=false;
+
+// =====================================
+// 12. 大自然動畫
+// =====================================
+
+function nature(t){
+
+ // 野生生物飛行
+ species.forEach((a,i)=>{
+
+  const f=t+i*2;
+
+  a.m.position.set(
+   a.x+.55*sin(f),
+
+   height(i,a.x,a.z)+
+    1.13+.21*sin(f*2.3),
+
+   a.z+.4*cos(1.3*f)
+  );
+
+  a.m.rotation.y=f*.72;
+
+  a.wings.forEach((q,j)=>{
+
+   q.rotation.z=
+    (j?1:-1)*
+    (
+     .37+
+     .76*sin(f*(13+i*2))
+    );
+  });
+ });
+
+ // 海鳥繞著群島飛行
+ birds.forEach(({p,pair},i)=>{
+
+  const f=t*.18+i*2.398;
+
+  const r=14+i*1.1;
+
+  p.position.set(
+   r*sin(f),
+   6+i*.61+.45*cos(1.37*t+i),
+   r*cos(f)
+  );
+
+  p.rotation.y=f+PI/2;
+
+  pair.forEach((m,j)=>{
+
+   m.rotation.z=
+    (j?1:-1)*
+    (
+     .22+
+     .42*sin(t*4+i)
+    );
+  });
+ });
+
+ // 旗幟迎風擺動
+ flags.forEach((q,i)=>{
+
+  q.rotation.y=
+   .32*sin(t*2.7+i);
+ });
+
+ // 金羽光環
+ crown.visible=caught()===3;
+
+ crown.rotation.y=t;
+
+ crown.position.y=
+  2.4+.045*sin(t*3);
+}
+
+// =====================================
+// 13. 各島故事與任務
+// =====================================
+
+const titles=[
+ "落櫻下的約定",
+ "潮池救援行動",
+ "風起時點亮燈火"
+];
+
+const notices=[
+ "將三件垃圾分別放進正確的回收桶。",
+ "把兩件海廢送往回收船，協助通報受困海龜。",
+ "關閉閒置設備，為必要設施分配太陽能。"
+];
+
+const agent=()=>
+ items.find(o=>o.npc);
+
+const current=()=>
+ target&&!target.done&&target!==bag
+  ?target
+  :bag
+  ?items[level===0?bag.j+3:3]
+  :items.slice(0,3).find(o=>!o.done)||
+  (
+   !agent().done
+    ?agent()
+    :items.at(-1)
+  );
+
+function track(o){
+
+ if(
+  !o||
+  o.done||
+  o===bag
+ ){
+  return;
+ }
+
+ journal.close();
+
+ target=o;
+
+ if(o.wild){
+  o.ready=false;
+ }
+
+ fly(o);
+
+ if(
+  o.npc&&
+  quiet&&
+  gap(o,P)<1.54
+ ){
+  ask(o);
+ }
+}
+
+// =====================================
+// 14. 整合舊版島嶼功能
+// =====================================
+
+const oldEnter=enter;
+
+enter=function(i){
+
+ cam.clearViewOffset();
+
+ target=null;
+
+ oldEnter(i);
+
+ document.body.classList.remove(
+  "intro"
+ );
+
+ $("hud2").hidden=false;
+
+ $("go").hidden=false;
+
+ refresh();
+};
+
+const oldComplete=complete;
+
+complete=function(o){
+
+ target=null;
+
+ oldComplete(o);
+};
+
+const originalHud=hud;
+
+hud=function(){
+
+ originalHud();
+
+ if(level<0){
+
+  $("hud2").hidden=true;
+
+  return;
+ }
+
+ if(!trip){
+  refresh();
+ }
+};
+
+function refresh(){
+
+ const a=state;
+
+ $("score").textContent=
+  "答題 "+
+  hits+
+  "/6　"+
+  points+
+  " 分　環保 "+
+  total()+
+  "/45";
+
+ $("tally").textContent=
+  "行動 "+
+  count(a)+
+  "/3　問答 "+
+  a.q+
+  "/2　圖鑑 "+
+  caught()+
+  "/3";
+
+ $("fill").style.width=
+  (count(a)+a.q)*20+"%";
+
+ $("tip").textContent=bag
+  ?"攜帶 "+bag.name+"　·　靠近按 E 投放"
+  :allDone()
+  ?"回碼頭結算成績"
+  :"點任務追蹤　·　J 手帳　·　C 換裝";
+
+ $("snap").textContent=
+  species[level].photo
+   ?"再拍 F"
+   :"觀察 F";
+}
+
+// =====================================
+// 15. 調查手帳
+// =====================================
+
+function book(page=0){
+
+ if(!active())return;
+
+ keys.clear();
+
+ touch.clear();
+
+ speed=0;
+ dest=null;
+ route=[];
+
+ $("isleTitle").textContent=
+  names[level]+" · 調查手帳";
+
+ const pages=$("pages");
+ const tabs=$("tabs");
+
+ pages.replaceChildren();
+
+ tabs.replaceChildren();
+
+ [
+  "委託",
+  "生態圖鑑",
+  "航線",
+  "紀錄"
+ ].forEach((s,i)=>{
+
+  button(
+   s,
+   ()=>book(i),
+   page===i,
+   tabs
+  );
+ });
+
+ function para(t){
+
+  const p=document.createElement("p");
+
+  p.textContent=t;
+
+  pages.append(p);
+ }
+
+ function card(t,s){
+
+  const el=document.createElement(
+   "article"
+  );
+
+  const b=document.createElement("b");
+
+  b.textContent=t;
+
+  el.append(
+   b,
+   document.createElement("br"),
+   s
+  );
+
+  pages.append(el);
+
+  return el;
+ }
+
+ // 第一頁：島嶼委託
+ if(page===0){
+
+  card(
+   titles[level],
+   notices[level]+
+   "　再找"+
+   agent().name+
+   "回答兩題。"
+  );
+
+  para(
+   "選取目標會自動尋路。抵達後按 E 互動。"
+  );
+
+  const grid=document.createElement(
+   "div"
+  );
+
+  grid.id="jobs";
+
+  pages.append(grid);
+
+  for(const o of items){
+
+   const text=o.done
+    ?"✓ "
+    :o===bag
+    ?"攜帶中　"
+    :Math.ceil(gap(o,P))+" m　";
+
+   const b=button(
+    text+o.name,
+    ()=>track(o),
+    o===current(),
+    grid
+   );
+
+   b.disabled=o.done||o===bag;
+  }
+
+  button(
+   "清除追蹤",
+   ()=>{
+    target=null;
+    journal.close();
+   },
+   false,
+   pages
+  );
+
+ // 第二頁：生態圖鑑
+ }else if(page===1){
+
+  para(
+   "接近生物後按 F 觀察，再按 F 拍攝。收集三張照片可解鎖金羽光環。"
+  );
+
+  species.forEach((a,i)=>{
+
+   const el=card(
+    names[i]+"　"+a.name,
+    a.photo
+     ?a.note
+     :"尚未拍攝"
+   );
+
+   if(a.photo){
+
+    const img=new Image();
+
+    img.src=a.photo;
+
+    img.style.cssText=
+     "display:block;"+
+     "width:min(240px,100%);"+
+     "margin-top:9px;"+
+     "border-radius:6px";
+
+    el.append(img);
+   }
+
+   if(i===level){
+
+    button(
+     "尋找"+a.name,
+     ()=>track(a),
+     true,
+     pages
+    );
+   }
+  });
+
+ // 第三頁：環島航線
+ }else if(page===2){
+
+  islands.forEach((a,i)=>{
+
+   card(
+
+    (
+     level===i
+      ?"◆ 所在地　"
+      :"◇ "
+    )+names[i],
+
+    "行動 "+
+    count(a)+
+    "/3　答題 "+
+    a.q+
+    "/2　"+
+    (
+     a.bag
+      ?"寄存 "+a.bag.name
+      :titles[i]
+    )
+   );
+  });
+
+  button(
+   "前往碼頭 · 自由搭船",
+   ()=>track(items.at(-1)),
+   true,
+   pages
+  );
+
+  button(
+   "查看群島全景",
+   ()=>{
+    journal.close();
+    full();
+   },
+   false,
+   pages
+  );
+
+ // 第四頁：冒險紀錄
+ }else{
+
+  card(
+   "巡海調查隊　·　"+
+   badges()+
+   " 枚徽章",
+
+   "答對 "+
+   hits+
+   "/6　得分 "+
+   points+
+   "/60　環保值 "+
+   total()+
+   "/45"
+  );
+
+  para(
+   "WASD 移動，Z 走路，X 跑步，E 互動。"+
+   "拖曳轉動視角，滾輪縮放。\n\n"+
+   "地圖上白點代表任務，黃圈代表追蹤目標，"+
+   "紅點是關主，青色菱形是生物。"
+  );
+
+  para(
+   "完成九項行動和六題後，在任一碼頭結算。"+
+   "拍照不影響分數。"
+  );
+
+  button(
+   "開啟衣櫃",
+   ()=>{
+    journal.close();
+
+    $("dress").click();
+   },
+   true,
+   pages
+  );
+
+  // 複製完整單一 HTML
+  if(united){
+
+   button(
+    "複製合併版 index.html",
+
+    async e=>{
+
+     const b=e.currentTarget;
+
+     try{
+
+      await navigator.clipboard.writeText(
+       united
+      );
+
+      b.textContent=
+       "已複製，可貼回 index.html";
+
+     }catch{
+
+      const area=document.createElement(
+       "textarea"
+      );
+
+      area.value=united;
+
+      area.rows=5;
+
+      b.replaceWith(area);
+
+      area.focus();
+
+      area.select();
+
+      para(
+       "程式碼已選取，按 ⌘ C 或 Ctrl C 複製。"
+      );
+     }
+    },
+
+    false,
+    pages
+   );
+  }
+ }
+
+ if(!journal.open){
+  journal.showModal();
+ }
+
+ journal.scrollTop=0;
+}
+
+// =====================================
+// 16. 手帳及攝影快捷鍵
+// =====================================
+
+$("mission").onclick=()=>{
+
+ if(active()){
+  track(current());
+ }
+};
+
+$("radar").onclick=()=>book();
+
+$("book").onclick=()=>book();
+
+$("snap").onclick=observe;
+
+$("leave").onclick=()=>{
+ journal.close();
+};
+
+window.addEventListener(
+ "keydown",
+ e=>{
+
+  const k=e.key.toLowerCase();
+
+  if(journal.open){
+
+   if(k==="j"&&!e.repeat){
+    journal.close();
+   }
+
+   if(
+    k!=="escape"&&
+    k!=="tab"&&
+    k!=="enter"
+   ){
+    e.preventDefault();
+   }
+
+   e.stopImmediatePropagation();
+
+   return;
+  }
+
+  if(
+   e.repeat||
+   wardrobe.open
+  ){
+   return;
+  }
+
+  if(
+   k==="f"&&
+   (shot||active())
+  ){
+
+   e.preventDefault();
+
+   e.stopImmediatePropagation();
+
+   shot?shutter():observe();
+
+  }else if(
+   k==="j"&&
+   active()
+  ){
+
+   e.stopImmediatePropagation();
+
+   book();
+  }
+ },
+ true
+);
+
+// =====================================
+// 17. 即時小地圖
+// =====================================
+
+const map=$("chart").getContext("2d");
+
+function radar(o){
+
+ const c=map;
+
+ c.setTransform(
+  1,0,0,1,0,0
+ );
+
+ c.fillStyle="#1c5365";
+
+ c.fillRect(
+  0,0,340,340
+ );
+
+ c.save();
+
+ c.translate(170,170);
+
+ c.rotate(angle);
+
+ const dot=(x,z,r,col)=>{
+
+  c.beginPath();
+
+  c.arc(
+   x*10,
+   z*10,
+   r,
+   0,
+   2*PI
+  );
+
+  c.fillStyle=col;
+
+  c.fill();
+ };
+
+ // 海洋、沙灘、地形
+ dot(0,0,142,"#63acae");
+
+ dot(0,0,126,"#efd092");
+
+ dot(
+  0,0,112,
+  [
+   "#789c64",
+   "#c69e72",
+   "#a99d50"
+  ][level]
+ );
+
+ // 碼頭
+ c.fillStyle="#ffe2ac";
+
+ c.fillRect(
+  -9,92,18,59
+ );
+
+ // 建築與障礙物
+ for(const [
+  x,z,w,d
+ ] of walls[level]){
+
+  if(hypot(x,z)>11){
+   continue;
+  }
+
+  c.fillStyle="#233e4280";
+
+  c.fillRect(
+   (x-w)*10,
+   (z-d)*10,
+   w*20,
+   d*20
+  );
+ }
+
+ // 任務導航虛線
+ c.strokeStyle="#ffe58e";
+
+ c.lineWidth=3;
+
+ c.setLineDash([6,5]);
+
+ c.beginPath();
+
+ c.moveTo(
+  P.x*10,
+  P.z*10
+ );
+
+ if(
+  route.length&&
+  dest===o
+ ){
+
+  for(const q of route){
+
+   c.lineTo(
+    q.x*10,
+    q.z*10
+   );
+  }
+ }
+
+ c.lineTo(
+  o.x*10,
+  o.z*10
+ );
+
+ c.stroke();
+
+ c.setLineDash([]);
+
+ // 任務與 NPC
+ for(const m of items){
+
+  if(!m.done&&m!==bag){
+
+   dot(
+    m.x,m.z,
+    8,
+    "#243743"
+   );
+
+   dot(
+    m.x,m.z,
+    5.5,
+    m.npc
+     ?"#f55a46"
+     :"#fff7d5"
+   );
+  }
+ }
+
+ // 野生生物
+ const a=species[level];
+
+ c.save();
+
+ c.translate(
+  a.x*10,
+  a.z*10
+ );
+
+ c.rotate(PI/4);
+
+ c.fillStyle="#34f7ff";
+
+ c.fillRect(
+  -7,-7,
+  14,14
+ );
+
+ c.restore();
+
+ // 目前目標
+ c.beginPath();
+
+ c.arc(
+  o.x*10,
+  o.z*10,
+  13,
+  0,
+  PI*2
+ );
+
+ c.stroke();
+
+ // 北方標示
+ c.fillStyle="white";
+
+ c.font="bold 20px sans-serif";
+
+ c.fillText("N",-7,-143);
+
+ // 角色箭頭
+ c.translate(
+  P.x*10,
+  P.z*10
+ );
+
+ c.rotate(
+  -hero.p.rotation.y
+ );
+
+ c.beginPath();
+
+ c.moveTo(0,15);
+ c.lineTo(-11,-10);
+ c.lineTo(0,-6);
+ c.lineTo(11,-10);
+
+ c.closePath();
+
+ c.fillStyle="#fff";
+
+ c.strokeStyle="#10293d";
+
+ c.lineWidth=4;
+
+ c.stroke();
+
+ c.fill();
+
+ c.restore();
+}
+
+// =====================================
+// 18. 任務追蹤和指南針
+// =====================================
+
+function display(t){
+
+ $("hud2").hidden=
+  level<0||
+  !!trip||
+  closeup||
+  wide;
+
+ if($("hud2").hidden)return;
+
+ const o=current();
+
+ const d=gap(o,P);
+
+ const mark=$("pointer");
+
+ $("timeMark").textContent=
+  "第 "+
+  ["一","二","三"][level]+
+  " 章　◆　"+
+  [
+   "櫻吹雪",
+   "海風",
+   "金色丘陵"
+  ][level];
+
+ $("next").textContent=
+  (
+   o.wild
+    ?"觀察 "
+    :o.npc
+    ?"拜訪 "
+    :o.exit
+    ?"前往碼頭"
+    :pickup(o)
+    ?"拾取 "
+    :"前往 "
+  )+
+  (
+   o.exit
+    ?""
+    :o.name
+  );
+
+ const directions=[
+  "北",
+  "西北",
+  "西",
+  "西南",
+  "南",
+  "東南",
+  "東",
+  "東北"
+ ];
+
+ const directionIndex=(
+  Math.round(angle*4/PI)%8+8
+ )%8;
+
+ $("bearing").textContent=
+  "─ ◇　"+
+  directions[directionIndex]+
+  "　◇ ─";
+
+ if(
+  !lastAt||
+  t-lastAt>.06
+ ){
+
+  lastAt=t;
+
+  radar(o);
+ }
+
+ // 3D 世界座標轉換為畫面座標
+ const q=o.m.getWorldPosition(
+  new V()
+ );
+
+ q.y+=o.wild
+  ?.75
+  :o.npc
+  ?2.88
+  :1.65;
+
+ const behind=q.clone()
+  .sub(cam.position)
+  .dot(
+   focus.clone().sub(cam.position)
+  )<0;
+
+ q.project(cam);
+
+ const dx=o.x-P.x;
+ const dz=o.z-P.z;
+
+ const off=
+  behind||
+  Math.abs(q.x)>.81||
+  Math.abs(q.y)>.67;
+
+ const side=
+  dx*cos(angle)-
+  dz*sin(angle)>0;
+
+ mark.hidden=
+  !!box.open||
+  journal.open;
+
+ mark.style.left=(
+  off
+   ?side?82:17
+   :50+q.x*50
+ )+"%";
+
+ mark.style.top=(
+  off
+   ?46
+   :clamp(
+    50-q.y*50,
+    22,
+    72
+   )
+ )+"%";
+
+ mark.innerHTML=
+  o.name+
+  " · "+
+  d.toFixed(1)+
+  " m<strong>"+
+  (
+   off
+    ?side?"▶":"◀"
+    :"◇"
+  )+
+  "</strong>";
+
+ if(o.tag){
+  o.tag.hidden=true;
+ }
+
+ if(items.at(-1)!==o){
+  items.at(-1).tag.hidden=true;
+ }
+}
+
+// =====================================
+// 19. 調查隊開始畫面
+// =====================================
+
+$("cover").querySelector(
+ "small"
+).textContent="TIDAL ISLES　/　01";
+
+$("cover").insertAdjacentHTML(
+ "afterbegin",
+
+ `<svg
+ id="crest"
+ viewBox="0 0 100 100"
+ fill="none"
+ stroke="currentColor"
+ stroke-width="3">
+
+ <circle
+  cx="50"
+  cy="50"
+  r="45"/>
+
+ <path d="
+  M13 55
+  Q30 25 47 49
+  T86 45
+
+  M16 65
+  Q30 43 48 61
+  T84 58
+
+  M24 74
+  Q35 62 49 73
+  T75 72
+ "/>
+
+ <circle
+  cx="55"
+  cy="31"
+  r="11"
+  fill="currentColor"/>
+
+ <path d="
+  M22 36
+  l12-13 7 9
+  M50 2v10
+  M2 50h10
+  M88 50h10
+ "/>
+
+ </svg>`
+);
+
+$("start").insertAdjacentHTML(
+ "beforebegin",
+ "<p>巡海調查隊　·　野外篇</p>"
+);
+
+// =====================================
+// 20. 連接原本的 3D 動畫
+// =====================================
+
+const render=renderer.render.bind(
+ renderer
+);
+
+renderer.render=(scene,camera)=>{
+
+ const t=clock.elapsedTime;
+
+ nature(t);
+
+ if(shot){
+
+  photograph(t,render);
+
+  return;
+ }
+
+ display(t);
+
+ render(scene,camera);
+};
+
+// =====================================
+// 21. 結算畫面
+// =====================================
+
+const lastFinish=finish;
+
+finish=function(){
+
+ lastFinish();
+
+ $("dress").hidden=true;
+
+ $("run").hidden=true;
+
+ $("walk").hidden=true;
+};
+
+// =====================================
+// 22. 重新設定鏡頭距離
+// =====================================
+
+const lastFollow=follow;
+
+follow=function(){
+
+ lastFollow();
+
+ want=5.25;
+
+ elev=.208;
+};
+
+const currentFull=full;
+
+full=function(){
+
+ currentFull();
+
+ want=98/Math.min(
+  1,
+  cam.aspect
+ );
+};
+
+// =====================================
+// 23. 初始海圖構圖
+// =====================================
+
+if(level<0){
+
+ angle=.13;
+
+ elev=1.1;
+
+ want=distance=
+  99/Math.min(1,cam.aspect);
+
+ const introView=()=>{
+
+  if(
+   level>=0||
+   !document.body.classList.contains(
+    "intro"
+   )
+  ){
+   return;
+  }
+
+  const w=canvas.clientWidth;
+
+  const h=canvas.clientHeight;
+
+  cam.setViewOffset(
+   w,
+   h,
+   w/h>1.25?-w*.128:0,
+   w/h<1?h*.14:0,
+   w,
+   h
+  );
+ };
+
+ introView();
+
+ window.addEventListener(
+  "resize",
+  introView
+ );
+}
+
+}
+
+// =====================================
+// 24. 啟動新版遊戲
+// =====================================
+
+launch().catch(e=>{
+
+ document.getElementById(
+  "boot"
+ ).textContent=
+  "遊戲無法啟動。"+
+  e.message+
+  "　請將上一版存為 core.html，"+
+  "並用 Live Server 開啟新版 index.html。";
+});
+</script>
+</body>
+</html>

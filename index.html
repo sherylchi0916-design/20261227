@@ -1,0 +1,3070 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮汐群島｜巡海調查隊</title>
+<style>
+body{margin:0;background:#132d3e;color:#fff4d8;font:16px sans-serif}
+#loading{padding:24px;position:fixed;inset:40% 5% auto;text-align:center}
+</style>
+</head>
+<body>
+<div id="loading">正在載入潮汐群島……</div>
+<script>
+(async()=>{
+ const vr=await loadFile("./voyage.html");
+ if(!vr.ok)throw Error("找不到 voyage.html，請保留上一版整合程式");
+
+ document.getElementById("loading").textContent="正在準備群島慶典……";
+
+ const vdoc=new DOMParser().parseFromString(await vr.text(),"text/html");
+
+ const vsrc=[...vdoc.scripts]
+  .map(x=>x.textContent)
+  .find(x=>x.includes("function lifeInstall("));
+
+ if(!vsrc)throw Error("voyage.html 請放入上一版含守護者慶典的完整程式碼");
+
+ const begin=vsrc.indexOf("{",vsrc.indexOf("function lifeInstall("))+1;
+ const boot=vsrc.lastIndexOf("(async()=>{");
+ const end=vsrc.lastIndexOf("}",boot);
+
+ if(boot<begin||end<begin){
+  throw Error("voyage.html 的遊戲模組格式不正確");
+ }
+
+ const life=repairLife(vsrc.slice(begin,end));
+ const res=await loadFile("./field.html");
+
+ if(!res.ok)throw Error("找不到 field.html");
+
+ const raw=await res.text();
+
+ const marker=/\n}\s*\n(?:\/\/[^\n]*\n)*\s*launch\(\)\.catch/;
+
+ if(!marker.test(raw)){
+  throw Error("field.html 版本不相容");
+ }
+
+ const doc=new DOMParser().parseFromString(
+  raw.replace(marker,m=>"\n"+life+m),
+  "text/html"
+ );
+
+ const scripts=[...doc.querySelectorAll("script")];
+
+ scripts.forEach(s=>s.remove());
+
+ for(const style of doc.head.querySelectorAll("style,link[rel=stylesheet]")){
+  document.head.append(document.importNode(style,true));
+ }
+
+ document.body.className=doc.body.className;
+
+ document.body.replaceChildren(
+  ...[...doc.body.childNodes].map(n=>document.importNode(n,true))
+ );
+
+ async function loadScript(src){
+  await new Promise((resolve,reject)=>{
+   const s=document.createElement("script");
+
+   s.src=src;
+   s.onload=resolve;
+   s.onerror=()=>reject(Error("無法載入 "+src));
+
+   document.body.append(s);
+  });
+ }
+
+ for(const old of scripts){
+  if(old.hasAttribute("src")){
+   await loadScript(old.getAttribute("src"));
+  }else{
+   const s=document.createElement("script");
+
+   s.textContent=old.textContent;
+
+   document.body.append(s);
+  }
+ }
+
+ const deadline=Date.now()+30000;
+
+ while(document.getElementById("boot")&&Date.now()<deadline){
+  await new Promise(r=>setTimeout(r,50));
+ }
+
+ if(document.getElementById("boot")){
+  throw Error(
+   "原遊戲載入逾時："+document.getElementById("boot").textContent
+  );
+ }
+
+ installPolish();
+ upgradeWorld();
+ repairUI();
+
+ const start=document.getElementById("start");
+
+ start.onclick=()=>{
+  if(start.disabled||level>=0)return;
+
+  beep();
+  enter(1);
+
+  distance=want;
+
+  hero.p.updateWorldMatrix(true,false);
+
+  focus.copy(hero.p.getWorldPosition(new V()))
+   .add(new V(0,1.13,0));
+ };
+
+})().catch(e=>{
+ console.error(e);
+
+ const p=document.createElement("p");
+
+ p.id="loading";
+
+ p.textContent="遊戲載入失敗："+e.message+"。請使用 Live Server 開啟。";
+
+ p.setAttribute("role","alert");
+
+ p.style.cssText=
+  "position:fixed!important;inset:25% 12% auto!important;"+
+  "color:#fff!important;background:#234b60!important;"+
+  "padding:24px!important;border:1px solid #94ccc8!important;"+
+  "border-radius:12px!important;z-index:999999!important;"+
+  "font:18px/1.65 sans-serif!important;text-align:center!important;"+
+  "white-space:pre-wrap!important";
+
+ document.body.className="";
+ document.body.replaceChildren(p);
+});
+
+async function loadFile(path){
+ const c=new AbortController();
+ const timer=setTimeout(()=>c.abort(),15000);
+
+ try{
+  return await fetch(path,{
+   cache:"no-store",
+   signal:c.signal
+  });
+ }catch(e){
+  throw Error("載入 "+path+" 失敗，請確認 Live Server 與資料夾位置");
+ }finally{
+  clearTimeout(timer);
+ }
+}
+
+// =====================================
+// 室內防穿模與尋路
+// =====================================
+
+function repairLife(src){
+ const patch=String.raw`
+ const originalCanRoom=canRoom;
+
+ canRoom=function(x,z){
+  return originalCanRoom(x,z)&&Math.abs(x)<4.8&&Math.abs(z)<5.8;
+ };
+
+ let indoorRoute=[];
+ let indoorLast=null;
+
+ function planIndoor(tx,tz,exit){
+  if(!room)return;
+
+  const grid=.25;
+  const start={x:P.x,z:P.z,p:null};
+  const queue=[start];
+  const seen=new Set(["0,0"]);
+
+  let destNode=null;
+
+  for(let n=0;n<queue.length&&n<7000;n++){
+   const p=queue[n];
+
+   if(Math.hypot(p.x-tx,p.z-tz)<.28){
+    destNode=p;
+    break;
+   }
+
+   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const x=p.x+dx*grid;
+    const z=p.z+dz*grid;
+
+    const key=
+     Math.round((x-start.x)/grid)+","+
+     Math.round((z-start.z)/grid);
+
+    if(seen.has(key)||!canRoom(x,z))continue;
+
+    seen.add(key);
+    queue.push({x,z,p});
+   }
+  }
+
+  indoorRoute=[];
+  indoorLast=null;
+
+  if(!destNode){
+   roomTarget=null;
+   say("請點選可通行的室內地板。");
+   return;
+  }
+
+  while(destNode.p){
+   indoorRoute.unshift({x:destNode.x,z:destNode.z});
+   destNode=destNode.p;
+  }
+
+  if(indoorRoute.length){
+   indoorRoute.at(-1).exit=exit;
+   roomTarget=indoorRoute.shift();
+   indoorLast=roomTarget;
+  }else if(exit){
+   leaveRoom();
+  }
+ }
+
+ roomExit.onclick=()=>planIndoor(0,5.45,true);
+
+ const oldIndoorPointer=canvas.onpointerup;
+
+ canvas.onpointerup=e=>{
+  if(!room){
+   oldIndoorPointer(e);
+   return;
+  }
+
+  if(!touch.delete(e.pointerId)||touch.size||dragged||
+     !active()||changing)return;
+
+  const r=canvas.getBoundingClientRect();
+  const hit=new V();
+
+  ray.setFromCamera({
+   x:2*(e.clientX-r.left)/r.width-1,
+   y:1-2*(e.clientY-r.top)/r.height
+  },cam);
+
+  if(ray.ray.intersectPlane(
+   new T.Plane(new V(0,1,0),-P.y),hit
+  )&&canRoom(hit.x,hit.z)){
+   planIndoor(hit.x,hit.z,false);
+  }
+ };
+
+ const priorMove=move;
+
+ move=function(dt){
+  if(room){
+   if(["w","a","s","d","arrowup","arrowdown",
+       "arrowleft","arrowright"].some(k=>keys.has(k))){
+    indoorRoute=[];
+    indoorLast=null;
+   }else if(!roomTarget&&indoorRoute.length){
+    roomTarget=indoorRoute.shift();
+    indoorLast=roomTarget;
+   }
+
+   dest=null;
+   route=[];
+  }else{
+   indoorRoute=[];
+   indoorLast=null;
+  }
+
+  return priorMove(dt);
+ };
+
+ const priorPose=pose;
+
+ pose=function(a,t,phase,w,r){
+  if(a===hero&&room){
+   const was=trip;
+
+   trip={walkPower:0};
+
+   try{
+    priorPose(a,t,phase,w,r);
+   }finally{
+    trip=was;
+   }
+  }else{
+   priorPose(a,t,phase,w,r);
+  }
+ };
+
+ const priorRoomRender=renderer.render.bind(renderer);
+
+ renderer.render=function(scene,camera){
+  if(room&&scene===world){
+   angle=-level*step;
+   elev=.73;
+   want=11.4;
+
+   const p=hero.p.getWorldPosition(new V());
+
+   focus.copy(p).add(new V(0,.95,0));
+
+   distance=want;
+
+   camera.position.copy(focus).add(new V(
+    0,
+    Math.sin(elev)*distance,
+    Math.cos(elev)*distance
+   ));
+
+   camera.lookAt(focus);
+   camera.updateMatrixWorld(true);
+
+   eco.position.x=clamp(eco.position.x,-4.7,4.7);
+   eco.position.z=clamp(eco.position.z,-5.65,5.65);
+  }
+
+  priorRoomRender(scene,camera);
+ };
+
+ wall(0,6,-27,2.75,.54);
+ wall(2,1,-30,1.65,1.25);
+
+ for(let i=0;i<3;i++){
+  for(const o of secrets[i]){
+   wall(i,o.x,o.z,.32,.25);
+  }
+ }
+
+ const keyChest=secrets[0][0];
+
+ const oldWall=walls[0].findIndex(a=>
+  Math.abs(a[0]-keyChest.x)<.001&&
+  Math.abs(a[1]-keyChest.z)<.001&&
+  a[2]<1
+ );
+
+ if(oldWall>=0)walls[0].splice(oldWall,1);
+
+ keyChest.x=5.2;
+ keyChest.z=-24.8;
+
+ keyChest.p.position.set(
+  5.2,height(0,5.2,-24.8)+.03,-24.8
+ );
+
+ wall(0,5.2,-24.8,.32,.25);
+ `;
+
+ src=src.replace(
+  /const\s+y\s*=\s*height\(i,d\.x,z\)\s*;/,
+  'const y=height(i,d.x,d.z);'
+ );
+
+ src=src.replace(
+  /g\.font\s*=\s*"bold 45px sans-serif"\s*;/,
+  'g.font=\'700 45px "PingFang TC","Microsoft JhengHei",sans-serif\';'
+ ).replace(
+  /g\.fillText\(d\.n,256,82\)/,
+  'g.fillText(d.n,256,82,474)'
+ );
+
+ const marker=/const\s+renderLife\s*=\s*renderer\.render\.bind\(renderer\)\s*;/;
+
+ if(!marker.test(src)){
+  throw Error("voyage.html 的動畫版本不相容");
+ }
+
+ const end=src.lastIndexOf("}",src.indexOf("const lifeDeadline"));
+
+ if(end<0){
+  throw Error("無法辨識 voyage.html 的生活模組");
+ }
+
+ return src.slice(0,end)+"\n"+patch+"\n"+src.slice(end);
+}
+
+// =====================================
+// 字體、介面及手機版
+// =====================================
+
+function repairUI(){
+ const style=document.createElement("style");
+
+ style.textContent=`
+ :root{
+  --ui-font:"PingFang TC","Microsoft JhengHei",
+  "Noto Sans CJK TC","Noto Sans TC",system-ui,sans-serif
+ }
+
+ html,body,button,input,select,dialog,
+ #title,#zone,#mission b,#pointer,#cover h1,#cover p{
+  font-family:var(--ui-font)!important
+ }
+
+ html,body{
+  width:100%;height:100%;overflow:hidden
+ }
+
+ button{
+  font-size:clamp(12px,1.15vw,15px);
+  line-height:1.4;
+  letter-spacing:.01em!important
+ }
+
+ button,#zone,#score,#tally,#title,#story,#hint,
+ #feedback,#tip,#msg,.studyCard,#roomTools{
+  overflow-wrap:anywhere;
+  word-break:normal
+ }
+
+ #cover{
+  display:block;
+  max-width:min(48vw,550px);
+  z-index:7
+ }
+
+ #cover[hidden]{display:none!important}
+
+ #cover h1{
+  font-size:clamp(35px,5.8vw,88px)!important;
+  line-height:1.16!important;
+  letter-spacing:.035em!important;
+  text-wrap:balance
+ }
+
+ #cover p{
+  font-size:clamp(15px,2vw,22px)!important;
+  line-height:1.5;
+  letter-spacing:.12em!important
+ }
+
+ #start,#mission,#zone,#book,#snap,#go{
+  clip-path:none!important
+ }
+
+ #start,#newJourney{
+  min-width:0;width:max-content;max-width:100%;
+  white-space:normal;border-radius:12px
+ }
+
+ header{
+  gap:6px;align-items:center;
+  max-width:calc(100vw - 22px);
+  width:auto;flex-wrap:wrap
+ }
+
+ #avatar{flex:0 0 auto}
+
+ #zone{
+  font-size:clamp(15px,1.9vw,22px)!important;
+  max-width:33vw;
+  letter-spacing:.03em!important;
+  white-space:normal
+ }
+
+ #score{
+  min-width:0;max-width:42vw;
+  line-height:1.35;text-align:left
+ }
+
+ #mission{
+  min-width:0;width:min(270px,35vw);
+  max-width:35vw;padding:11px 15px;line-height:1.45
+ }
+
+ #mission b{
+  font-size:clamp(14px,1.55vw,19px);
+  letter-spacing:0
+ }
+
+ #worldStatus{
+  top:84px!important;
+  right:18px;
+  max-width:35vw
+ }
+
+ #lifeTools{
+  position:static!important;
+  display:contents!important;
+  max-width:none!important
+ }
+
+ #lifeTools[hidden]{display:none!important}
+
+ #tools{
+  max-width:min(57vw,470px)!important;
+  align-items:center;gap:6px!important;
+  bottom:76px!important;right:15px!important;
+  z-index:7!important
+ }
+
+ #tools button,#lifeTools button{
+  font-size:12px!important;
+  min-height:34px;padding:7px 10px!important;
+  white-space:nowrap
+ }
+
+ #lens{
+  right:12px;top:24%;max-width:110px
+ }
+
+ #lifeHint{
+  bottom:26%!important;
+  max-width:min(68vw,360px)!important;
+  line-height:1.4;z-index:5!important
+ }
+
+ #msg{
+  top:15%;max-width:66vw;line-height:1.4
+ }
+
+ #tags .tag{
+  font-size:clamp(11px,1vw,13px);
+  max-width:145px;
+  overflow:hidden;text-overflow:ellipsis;
+  line-height:1.3;pointer-events:none
+ }
+
+ #box,#journal,#closet{
+  width:min(94vw,720px);
+  max-height:calc(100dvh - 28px)!important;
+  overflow:auto;overscroll-behavior:contain;
+  padding:clamp(14px,2.5vw,26px)!important;
+  box-sizing:border-box
+ }
+
+ #box{width:min(94vw,500px)!important}
+
+ #box .row{
+  align-items:center;min-width:0;gap:10px
+ }
+
+ #npcPortrait,#portrait{
+  flex-shrink:0;max-width:68px;max-height:68px
+ }
+
+ #title{
+  font-size:clamp(17px,2vw,23px)!important;
+  line-height:1.35!important;
+  letter-spacing:0!important;
+  min-width:0
+ }
+
+ #story,#hint,#feedback{
+  font-size:15px;line-height:1.65;white-space:pre-line
+ }
+
+ #answers button{
+  white-space:normal!important;
+  overflow-wrap:anywhere;
+  text-align:left!important;
+  min-height:43px
+ }
+
+ #rewardCard{overflow-wrap:anywhere}
+
+ body.interior #pointer,
+ body.interior #tags,
+ body.interior #lens,
+ body.interior #hud2,
+ body.interior #snap,
+ body.interior #book,
+ body.interior #recordBtn{
+  display:none!important
+ }
+
+ body.interior #roomTools{
+  top:90px;max-width:min(70vw,260px);
+  pointer-events:auto
+ }
+
+ body.interior #worldStatus{display:none!important}
+
+ @media(max-width:760px),(max-height:540px){
+  #cover{
+   left:6%;top:auto;bottom:8%;max-width:86vw
+  }
+
+  #cover h1{
+   font-size:clamp(32px,8vw,58px)!important
+  }
+
+  #zone{max-width:42vw}
+
+  #score{max-width:45vw;font-size:11px!important}
+
+  #mission{
+   top:76px;max-width:48vw;width:auto;
+   min-width:0;padding:8px 10px;font-size:11px
+  }
+
+  #mission b{font-size:14px}
+
+  #worldStatus{
+   top:81px!important;right:7px;
+   max-width:42vw;font-size:10px
+  }
+
+  #tools{
+   right:7px!important;bottom:132px!important;
+   max-width:min(58vw,300px)!important;
+   gap:4px!important
+  }
+
+  #tools button,#lifeTools button{
+   font-size:11px!important;
+   min-height:29px;padding:6px 7px!important
+  }
+
+  #lens{right:7px;top:27%;max-width:85px}
+
+  #lifeHint{bottom:35%!important;font-size:12px}
+
+  #msg{top:20%;max-width:80vw;font-size:12px}
+
+  body.interior #roomTools{top:76px;left:7px}
+ }
+
+ @media(max-height:480px) and (pointer:coarse){
+  #tools{bottom:99px!important;max-width:46vw!important}
+  #lifeHint{bottom:32%!important}
+  #mission{top:61px}
+ }
+ `;
+
+ document.head.append(style);
+
+ let stop=0;
+
+ const timer=setInterval(()=>{
+  const tools=document.getElementById("tools");
+  const life=document.getElementById("lifeTools");
+
+  if(tools&&life){
+   tools.append(life);
+   clearInterval(timer);
+  }
+
+  if(++stop>400)clearInterval(timer);
+ },50);
+}
+
+// =====================================
+// 操作、答題及成就功能
+// =====================================
+
+function installPolish(){
+ if(window.__tidalPolish)return;
+ window.__tidalPolish=true;
+
+ const el=(tag,text="",cls="")=>{
+  const n=document.createElement(tag);
+  n.textContent=text;
+  n.className=cls;
+  return n;
+ };
+
+ const style=el("style");
+
+ style.textContent=`
+ #pilot{
+  display:none;position:absolute;inset:0;
+  z-index:6;pointer-events:none
+ }
+ #stick{
+  position:absolute;left:14px;bottom:15px;
+  width:98px;height:98px;
+  border:2px solid #fff5d7a6;border-radius:50%;
+  background:#14334399;
+  pointer-events:auto;touch-action:none
+ }
+ #knob{
+  position:absolute;top:50%;left:50%;
+  width:42px;height:42px;
+  transform:translate(-50%,-50%);
+  border:2px solid #fff5d7;border-radius:50%;
+  background:#b6cec8;pointer-events:none
+ }
+ #pilotActions{
+  position:absolute;right:12px;bottom:15px;
+  display:grid;grid-template-columns:repeat(2,52px);
+  gap:8px;pointer-events:auto
+ }
+ #pilotActions button{
+  min-height:43px;font-size:12px;padding:6px
+ }
+ #pilotInteract{
+  grid-column:span 2;background:#ffdf99;color:#163344
+ }
+ #box[data-polish]{
+  background:#fff8e8;border-color:#c7b98d;
+  border-radius:18px
+ }
+ #box .quizChoice{
+  background:#f4f0df;color:#183c3c;
+  border:1px solid #b9c5ae
+ }
+ #box .quizChoice.good{
+  color:#174b36;background:#cfe7c7;opacity:1
+ }
+ #box .quizChoice.bad{
+  color:#8a352b;background:#f4d2c3;opacity:1
+ }
+ .quizMeta{font-size:12px;color:#526c5a}
+ .quizTrack{
+  height:5px;border-radius:10px;
+  background:#d9ded0;overflow:hidden;margin:7px 0
+ }
+ .quizTrack i{
+  display:block;height:100%;background:#6a9e71
+ }
+ .studyCard{
+  border-radius:9px;background:#f5efd9;
+  padding:10px;color:#24434b
+ }
+ .studyCard p{font-size:13px;margin:7px 0}
+ .endingBanner{
+  padding:15px;border-radius:9px;text-align:center;
+  font-size:20px;font-weight:bold;
+  background:#cce5bc;color:#345741
+ }
+ @media(pointer:coarse),(max-width:760px){
+  #pilot:not([hidden]){display:block}
+  #radar{bottom:126px;left:12px;width:86px}
+  #bar #walk,#bar #run,#bar #go{display:none}
+ }
+ @media(max-height:480px) and (pointer:coarse){
+  #stick{width:78px;height:78px;bottom:8px}
+  #radar{bottom:95px;width:65px}
+  #pilotActions{bottom:8px}
+ }
+ `;
+
+ document.head.append(style);
+
+ const pilot=el("div");
+ pilot.id="pilot";
+ pilot.hidden=true;
+
+ const stick=el("div");
+ stick.id="stick";
+ stick.setAttribute("aria-label","移動搖桿");
+
+ const knob=el("div");
+ knob.id="knob";
+
+ stick.append(knob);
+
+ const actions=el("div");
+ actions.id="pilotActions";
+
+ const runBtn=el("button","跑步");
+ const helpBtn=el("button","Eco 提示");
+ const goBtn=el("button","互動 E","gold");
+
+ goBtn.id="pilotInteract";
+
+ actions.append(runBtn,helpBtn,goBtn);
+ pilot.append(stick,actions);
+
+ document.body.append(pilot);
+
+ const allowed=()=>active()&&!$("journal").open;
+
+ let pid=null;
+ let held=new Set();
+
+ function release(){
+  held.forEach(k=>keys.delete(k));
+  held.clear();
+  knob.style.transform="translate(-50%,-50%)";
+  pid=null;
+ }
+
+ function joystick(e){
+  if(e.pointerId!==pid||!allowed())return release();
+
+  const r=stick.getBoundingClientRect();
+
+  let x=e.clientX-r.left-r.width/2;
+  let y=e.clientY-r.top-r.height/2;
+
+  const len=Math.hypot(x,y);
+  const max=r.width*.36;
+
+  if(len>max){
+   x*=max/len;
+   y*=max/len;
+  }
+
+  knob.style.transform=
+   "translate(calc(-50% + "+x+"px),calc(-50% + "+y+"px))";
+
+  held.forEach(k=>keys.delete(k));
+  held.clear();
+
+  if(x>r.width*.11)held.add("arrowright");
+  if(x<-r.width*.11)held.add("arrowleft");
+  if(y>r.width*.11)held.add("arrowdown");
+  if(y<-r.width*.11)held.add("arrowup");
+
+  if(held.size){
+   if(wide||closeup)follow();
+
+   dest=null;
+   route=[];
+
+   held.forEach(k=>keys.add(k));
+  }
+ }
+
+ stick.onpointerdown=e=>{
+  if(!allowed()||pid!==null)return;
+
+  e.preventDefault();
+
+  pid=e.pointerId;
+
+  stick.setPointerCapture(pid);
+
+  joystick(e);
+ };
+
+ stick.onpointermove=e=>{
+  if(pid===e.pointerId)joystick(e);
+ };
+
+ for(const n of ["pointerup","pointercancel","lostpointercapture"]){
+  stick.addEventListener(n,e=>{
+   if(e.pointerId===pid)release();
+  });
+ }
+
+ window.addEventListener("blur",release);
+
+ runBtn.onclick=()=>{
+  if(allowed())mode(!running);
+ };
+
+ goBtn.onclick=()=>{
+  if(allowed())interact();
+ };
+
+ helpBtn.onclick=()=>{
+  if(!allowed())return;
+
+  modal(
+   "Eco 的小提示",
+   bag?"請把物品送到正確回收位置。":
+   count(state)<3?"先完成本島三個任務。":
+   state.q<2?"接近關主答題。":
+   "前往碼頭探索下一座島。"
+  );
+
+  button("繼續探索",()=>box.close(),true);
+ };
+
+ const logs=new Map();
+ const previous=modal;
+
+ modal=function(title,text){
+  release();
+
+  box.removeAttribute("data-polish");
+
+  previous(title,text);
+ };
+
+ ask=function(npc){
+  quiet=true;
+
+  const a=state;
+  const i=level;
+
+  if(a.q>=2)return;
+
+  a.deck??=shuffle(
+   bank.filter(q=>+q.level===i+1)
+  ).slice(0,2).map(q=>({
+   q,
+   opts:shuffle(["a","b","c","d"])
+  }));
+
+  const {q,opts}=a.deck[a.q];
+  const right=q.answer.toLowerCase();
+  const key=i+":"+a.q;
+
+  const log=logs.get(key)||{
+   island:i,
+   question:q.question,
+   tries:0,
+   correct:false,
+   resolved:false,
+   hint:false,
+   answer:q[right],
+   explanation:q.explanation||""
+  };
+
+  logs.set(key,log);
+
+  modal(
+   npc.name+" · 知識挑戰 "+(a.q+1)+" / 2",
+   q.question
+  );
+
+  box.dataset.polish="quiz";
+
+  const meta=el(
+   "div",
+   "難度："+(q.difficulty||"一般")+
+   "｜首次答對 10 分・補答 5 分",
+   "quizMeta"
+  );
+
+  const track=el("div","","quizTrack");
+  const fill=el("i");
+
+  fill.style.width=(a.q+1)*50+"%";
+
+  track.append(fill);
+  meta.append(track);
+
+  $("answers").append(meta);
+
+  const bs=opts.map((k,j)=>{
+   const b=button("ABCD"[j]+"　"+q[k],()=>answer(j));
+
+   b.classList.add("quizChoice");
+
+   return b;
+  });
+
+  if(a.wrong>=0){
+   bs[a.wrong].disabled=true;
+   bs[a.wrong].classList.add("bad");
+  }
+
+  const help=button("Eco 提示",()=>{
+   log.hint=true;
+
+   feel("think");
+
+   $("hint").textContent=q.hint||"請仔細閱讀題目。";
+  });
+
+  const later=button("稍後再答",()=>{
+   quiz=null;
+   box.close();
+  });
+
+  function answer(j){
+   if(!quiz||!bs[j]||bs[j].disabled||log.resolved)return;
+
+   const ok=opts[j]===right;
+
+   bs[j].disabled=true;
+   bs[j].classList.add(ok?"good":"bad");
+
+   log.tries++;
+
+   if(!ok&&!a.tries){
+    a.tries=1;
+    a.wrong=j;
+
+    feedback("再試一次！也可使用 Eco 提示。",false);
+
+    return;
+   }
+
+   quiz=null;
+
+   help.remove();
+   later.remove();
+
+   const add=ok?(a.tries?5:10):0;
+
+   log.correct=ok;
+   log.resolved=true;
+
+   if(ok){
+    points+=add;
+    hits++;
+   }else{
+    review.push(q.explanation||q.question);
+   }
+
+   a.q++;
+   a.tries=0;
+   a.wrong=-1;
+
+   npc.done=a.q===2;
+
+   bs.forEach((b,n)=>{
+    b.disabled=true;
+
+    if(opts[n]===right)b.classList.add("good");
+   });
+
+   feedback(
+    (ok?"答對了！＋"+add+" 分":"正確答案："+q[right])
+    +"\n"+(q.explanation||""),
+    ok
+   );
+
+   hud();
+
+   button(
+    npc.done?"回到島上":"下一題",
+    ()=>npc.done?box.close():ask(npc),
+    true
+   );
+  }
+
+  quiz=answer;
+ };
+
+ function achievements(){
+  const p=el("section","","studyCard");
+
+  const rows=[
+   ["森林守護者",count(islands[0])===3],
+   ["海洋救援員",count(islands[1])===3],
+   ["能源工程師",count(islands[2])===3],
+   ["生態攝影師",/圖鑑\s*3\s*\/\s*3/.test($("tally").textContent)],
+   ["環保知識王",hits===6],
+   ["群島守護者",allDone()&&hits>=4]
+  ];
+
+  p.append(el(
+   "b",
+   "調查隊成就 "+rows.filter(a=>a[1]).length+" / 6"
+  ));
+
+  rows.forEach(([n,ok])=>{
+   p.append(el("p",(ok?"★ ":"◇ ")+n));
+  });
+
+  return p;
+ }
+
+ const record=el("button","成就");
+
+ record.id="recordBtn";
+ record.hidden=true;
+
+ $("tools").append(record);
+
+ record.onclick=()=>{
+  if(!allowed())return;
+
+  modal(
+   "巡海調查隊 · 成就",
+   "完成島嶼調查與知識挑戰。"
+  );
+
+  $("answers").append(achievements());
+
+  button("返回島上",()=>box.close(),true);
+ };
+
+ const prevFinish=finish;
+
+ finish=function(){
+  release();
+
+  prevFinish();
+
+  const card=el("section","","studyCard");
+
+  card.append(el("b","本次學習成果"));
+
+  for(let i=0;i<3;i++){
+   card.append(el(
+    "p",
+    names[i]+" "+
+    [...logs.values()]
+     .filter(x=>x.island===i&&x.resolved&&x.correct)
+     .length+"/2 題"
+   ));
+  }
+
+  $("answers").prepend(
+   el(
+    "div",
+    hits>=4?"★ 三島重獲新生 ★":"繼續努力，守護群島！",
+    "endingBanner"
+   ),
+   card,
+   achievements()
+  );
+ };
+
+ const restored=names.map((_,i)=>
+  [[-6,-5],[5,-4],[-5,5]].map(([x,z])=>{
+   const g=G(roots[i],x,height(i,x,z)+.12,z);
+
+   g.visible=false;
+
+   for(let k=0;k<6;k++){
+    const a=k*PI/3;
+
+    C(g,0x6a9b58,
+     .45*cos(a),.25,.45*sin(a),.04,.5);
+
+    S(g,[0xf8a9bc,0x4dcee4,0xffd379][i],
+     .45*cos(a),.49,.45*sin(a),.15,.12,.15);
+   }
+
+   return g;
+  })
+ );
+
+ const quality=el("button");
+
+ quality.id="qualityBtn";
+ quality.hidden=true;
+
+ $("tools").append(quality);
+
+ let low=matchMedia("(pointer:coarse),(max-width:760px)").matches;
+
+ function displayQuality(){
+  renderer.shadowMap.enabled=!low;
+
+  renderer.setPixelRatio(
+   Math.min(devicePixelRatio||1,low?1:1.6)
+  );
+
+  quality.textContent=low?"畫質 省電":"畫質 高";
+ }
+
+ quality.onclick=()=>{
+  low=!low;
+  displayQuality();
+ };
+
+ displayQuality();
+
+ let last=-1;
+
+ const render=renderer.render.bind(renderer);
+
+ renderer.render=function(scene,camera){
+  const t=clock.elapsedTime;
+
+  if(t-last>.1){
+   last=t;
+
+   restored.forEach((row,i)=>{
+    row.forEach((g,j)=>{
+     g.visible=j<count(islands[i]);
+    });
+   });
+
+   const show=allowed();
+
+   pilot.hidden=record.hidden=quality.hidden=!show;
+
+   if(!show&&pid!==null)release();
+
+   if(show){
+    runBtn.textContent=running?"走路":"跑步";
+    goBtn.textContent=$("go").textContent.replace(/ E$/,"");
+   }
+  }
+
+  render(scene,camera);
+ };
+
+ if(typeof united!=="undefined")united="";
+}
+
+// =====================================
+// 大型三島世界
+// =====================================
+
+function upgradeWorld(){
+ if(window.__expandedIslands)return;
+
+ const coast=(x,z)=>
+  Math.min(
+   Math.hypot(x,z),
+   Math.hypot(x/26,(z+13)/25)*11.35
+  )+.17*Math.sin(x*.57+z*.33)
+   +.13*Math.cos(z*.65-x*.22);
+
+ const oldHeight=height;
+
+ height=(i,x,z)=>
+  mix(
+   oldHeight(i,x,z),
+   .88+.13*sin(x*.48+z*.23)+.11*cos(z*.57)+i*.12,
+   clamp((Math.hypot(x,z)-9.7)/1.35,0,1)
+  )-Math.max(0,coast(x,z)-11.15)*.75;
+
+ const ground=height;
+
+ roots.forEach((r,i)=>{
+  r.position.set(-44*sin(i*step),0,-44*cos(i*step));
+
+  r.updateMatrixWorld(true);
+ });
+
+ ferry.position.set(0,0,-28);
+
+ cam.far=750;
+ cam.updateProjectionMatrix();
+
+ world.children.forEach(o=>{
+  if(o.isMesh&&
+     o.geometry?.parameters?.width===112&&
+     o.material?.vertexColors){
+   o.visible=false;
+  }
+ });
+
+ const road=[
+  [[0,11],[0,-33]],
+  [[-21,-10],[0,-5],[21,-10]],
+  [[-20,-20],[0,-23],[20,-20]],
+  [[-13,-29],[13,-29]],
+  [[0,3],[-19,-5],[-21,-15],[-16,-26],[0,-33]],
+  [[0,3],[19,-5],[21,-15],[16,-26],[0,-33]]
+ ];
+
+ function pathAt(x,z){
+  return road.some(row=>row.slice(1).some((b,j)=>{
+   const a=row[j];
+   const dx=b[0]-a[0];
+   const dz=b[1]-a[1];
+
+   const f=clamp(
+    ((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz),
+    0,1
+   );
+
+   return Math.hypot(
+    x-a[0]-f*dx,
+    z-a[1]-f*dz
+   )<.9;
+  }));
+ }
+
+ const water=new T.PlaneGeometry(224,224,140,140)
+  .rotateX(-PI/2);
+
+ const ov=water.attributes.position;
+ const oc=[];
+
+ for(let n=0;n<ov.count;n++){
+  const x=ov.getX(n);
+  const z=ov.getZ(n);
+
+  let d=100;
+
+  for(let i=0;i<3;i++){
+   const dx=x-roots[i].position.x;
+   const dz=z-roots[i].position.z;
+   const a=i*step;
+
+   d=Math.min(d,coast(
+    cos(a)*dx-sin(a)*dz,
+    sin(a)*dx+cos(a)*dz
+   ));
+  }
+
+  const c=new T.Color(0x9adfd1)
+   .lerp(
+    new T.Color(0x249aa9),
+    clamp((d-11.7)/2.9,0,1)
+   )
+   .lerp(
+    new T.Color(0x245b8c),
+    clamp((d-14)/5,0,1)
+   );
+
+  oc.push(c.r,c.g,c.b);
+ }
+
+ water.setAttribute(
+  "color",
+  new T.Float32BufferAttribute(oc,3)
+ );
+
+ world.add(new T.Mesh(
+  water,
+  new T.MeshLambertMaterial({vertexColors:true})
+ ));
+
+ ripples.forEach(p=>{
+  p[0]*=1.9;
+  p[1]*=1.9;
+ });
+
+ const grass=[0x82b66d,0x86c5a1,0xb6b866];
+ const sand=[0xeed09d,0xffd9aa,0xdec091];
+ const stone=[0xd5b583,0xe3c3a0,0xc8bba0];
+
+ for(let i=0;i<3;i++){
+  const geo=new T.PlaneGeometry(88,88,176,176)
+   .rotateX(-PI/2);
+
+  const v=geo.attributes.position;
+  const colors=[];
+
+  for(let n=0;n<v.count;n++){
+   const x=v.getX(n);
+   const z=v.getZ(n);
+
+   v.setY(n,height(i,x,z));
+
+   const c=new T.Color(
+    coast(x,z)>10.35?sand[i]:
+    pathAt(x,z)?stone[i]:grass[i]
+   );
+
+   c.multiplyScalar(.95+.06*sin(x*1.1+z*.8));
+
+   colors.push(c.r,c.g,c.b);
+  }
+
+  geo.setAttribute(
+   "color",
+   new T.Float32BufferAttribute(colors,3)
+  );
+
+  geo.computeVertexNormals();
+
+  lands[i].geometry.dispose();
+  lands[i].geometry=geo;
+
+  const m4=new T.Matrix4();
+  const p=new V();
+  const zero=new T.Matrix4().makeScale(0,0,0);
+
+  landscapes[i].traverse(m=>{
+   if(!m.isInstancedMesh)return;
+
+   for(let n=0;n<m.count;n++){
+    m.getMatrixAt(n,m4);
+    p.setFromMatrixPosition(m4);
+
+    if(Math.hypot(p.x,p.z)>11.6&&
+       p.y<.75&&
+       !(Math.abs(p.x)<1.5&&p.z>9)){
+     m.setMatrixAt(n,zero);
+    }
+   }
+
+   m.instanceMatrix.needsUpdate=true;
+  });
+
+  walls[i]=walls[i].filter(([x,z])=>
+   Math.hypot(x,z)<=12||Math.abs(x)<1.5&&z>9
+  );
+ }
+
+ const missionPositions=[
+  [[-18,-5],[19,-1],[5,-24],[-6,-2],[-3,-4],[3,-4],[0,-22]],
+  [[-18,-3],[18,-1],[13,-22],[-23,-6],[0,-22]],
+  [[-18,-1],[17,-1],[1,-24],[-5,-21]]
+ ];
+
+ plans.forEach((row,i)=>{
+  row.forEach((m,j)=>{
+   m[1]=missionPositions[i][j][0];
+   m[2]=missionPositions[i][j][1];
+  });
+ });
+
+ recycle.position.set(-29.3,0,-6);
+
+ const groups=names.map(()=>new T.Group());
+
+ const trim=0xfbf0d3;
+ const glass=0x77bdcc;
+ const dark=0x304b55;
+
+ const place=(i,x,z)=>G(groups[i],x,height(i,x,z),z);
+
+ const occupied=(i,x,z,p=.65)=>
+  walls[i].some(([a,b,w,d])=>
+   Math.abs(x-a)<w+p&&Math.abs(z-b)<d+p
+  );
+
+ function label(i,x,y,z,text,w=3.2){
+  const cv=document.createElement("canvas");
+
+  cv.width=640;
+  cv.height=192;
+
+  const c=cv.getContext("2d");
+
+  c.fillStyle="#304a45";
+  c.fillRect(0,0,640,192);
+  c.strokeStyle="#f5d496";
+  c.lineWidth=12;
+  c.strokeRect(14,14,612,164);
+
+  c.font='700 58px "PingFang TC","Microsoft JhengHei",sans-serif';
+  c.fillStyle="#fff4d7";
+  c.textAlign="center";
+  c.textBaseline="middle";
+
+  c.fillText(text,320,96,582);
+
+  const tex=new T.CanvasTexture(cv);
+
+  tex.colorSpace=T.SRGBColorSpace;
+
+  const m=new T.Mesh(
+   new T.PlaneGeometry(w,w*.3),
+   new T.MeshBasicMaterial({
+    map:tex,
+    depthTest:true,
+    depthWrite:true,
+    side:T.FrontSide,
+    polygonOffset:true,
+    polygonOffsetFactor:-1
+   })
+  );
+
+  m.position.set(x,y,z);
+
+  roots[i].add(m);
+ }
+
+ function pot(p,x,z,col){
+  C(p,0xb66d4e,x,.2,z,.22,.4);
+  S(p,0x44875d,x,.46,z,.23,.23,.23);
+
+  for(let k=0;k<5;k++){
+   S(p,col,
+    x+.14*cos(k*1.26),
+    .64,
+    z+.14*sin(k*1.26),
+    .11,.09,.11);
+  }
+ }
+
+ function house(i,x,z,w,d,h,facade,roof,title){
+  const p=place(i,x,z);
+
+  wall(i,x,z,w/2+.12,d/2+.12);
+
+  B(p,0x9a967e,0,.12,0,w+.5,.24,d+.45);
+  B(p,facade,0,h/2+.24,0,w,h,d);
+
+  for(const a of [-1,1]){
+   for(const b of [-1,1]){
+    B(p,wood,
+     a*(w/2-.1),
+     h/2+.25,
+     b*(d/2+.03),
+     .17,h,.17);
+   }
+
+   const q=G(p,a*(w/4+.04),h+.7,0);
+
+   q.rotation.z=-a*.47;
+
+   B(q,roof,0,0,0,w*.59,.16,d+.76);
+
+   for(let n=0;n<9;n++){
+    B(q,
+     new T.Color(roof).multiplyScalar(.88+(n%2)*.12).getHex(),
+     0,.09,-d/2-.22+n*(d+.42)/8,
+     w*.59,.075,.095);
+   }
+
+   const X=a*w*.31;
+   const Z=d/2;
+
+   B(p,trim,X,h*.63,Z+.035,.97,1.05,.09);
+   B(p,glass,X,h*.63,Z+.1,.79,.85,.06);
+   B(p,dark,X,h*.63,Z+.145,.06,.87,.045);
+   B(p,dark,X,h*.63,Z+.145,.81,.06,.045);
+   B(p,wood,X,h*.25,Z+.25,.96,.18,.36);
+
+   pot(p,X,Z+.58,[0xf28baa,0xffd765,0xffba55][i]);
+
+   for(const zwin of [-d/4,d/4]){
+    B(p,trim,a*(w/2+.025),h*.63,zwin,.1,.86,.75);
+    B(p,glass,a*(w/2+.085),h*.63,zwin,.06,.68,.59);
+   }
+  }
+
+  B(p,wood,0,.94,d/2+.05,.85,1.65,.14);
+  B(p,trim,0,1.76,d/2+.14,1.08,.12,.12);
+
+  for(let j=0;j<3;j++){
+   B(p,0xb5a68c,
+    0,.1+j*.08,d/2+.78-j*.22,
+    1.55,.16,.48);
+  }
+
+  B(p,roof,0,1.91,d/2+.38,1.65,.12,1.02).rotation.x=.12;
+
+  B(p,wood,0,h+1.05,0,.18,.19,d+.84);
+  B(p,0xc0a58f,w*.28,h+1.2,-d*.25,.52,.9,.54);
+
+  label(
+   i,x,height(i,x,z)+h+.29,
+   z+d/2+.22,title,Math.min(w-.35,3.6)
+  );
+ }
+
+ const homes=[
+  [
+   [-11,-9,4.4,3.6,2.8,0xe9ccac,0x98564e,"森林研究站"],
+   [11,-13,4,3.25,2.6,0xe4d9ab,0x6e8e63,"種子小屋"],
+   [-19,-16,4.8,3.9,3,0xecc9a8,0x9a5858,"觀鳥小屋"],
+   [19,-19,4.8,3.6,3.1,0xe7d5b0,0x607e58,"自然教育中心"],
+   [-12,-29,5,3.8,3,0xf2d9c3,0x96604e,"山林驛站"]
+  ],
+  [
+   [-10,-11,4.6,3.7,2.9,0xf3e3d0,0x2c8494,"海洋觀測站"],
+   [11,-14,4.1,3.4,2.6,0xe2c9ac,0xcb6c59,"海龜保育屋"],
+   [-18,-17,4.9,3.7,3.1,0xf0e2cf,0x367c87,"海岸救援站"],
+   [18,-19,4.5,3.7,2.9,0xe5cfab,0xc57960,"海洋展示館"],
+   [-13,-28,4.6,3.6,2.8,0xf4deb9,0x378d91,"潮汐研究所"]
+  ],
+  [
+   [-11,-10,4.5,3.6,2.8,0xe6e7db,0x546a7e,"綠能研究所"],
+   [11,-13,4.1,3.4,2.6,0xecd7ac,0x9c7650,"節能工作室"],
+   [-18,-19,5,3.8,3.1,0xe8dfc8,0x5f7985,"能源展示館"],
+   [18,-18,4.8,3.7,2.9,0xe9cc99,0x947754,"維修工坊"],
+   [-12,-28,4.6,3.7,2.8,0xede4ca,0x6d8d85,"風力研究站"]
+  ]
+ ];
+
+ homes.forEach((row,i)=>{
+  row.forEach(h=>house(i,...h));
+ });
+
+ function lamp(i,x,z){
+  if(occupied(i,x,z,.2))return;
+
+  const p=place(i,x,z);
+
+  wall(i,x,z,.18);
+
+  C(p,dark,0,.9,0,.055,1.8);
+  B(p,dark,0,.1,0,.28,.18,.28);
+  B(p,0xffde90,0,1.87,0,.26,.29,.26);
+  B(p,dark,0,2.06,0,.36,.1,.36);
+ }
+
+ function bench(i,x,z){
+  if(occupied(i,x,z,.7))return;
+
+  const p=place(i,x,z);
+
+  wall(i,x,z,.79,.34);
+
+  for(const a of [-1,1]){
+   B(p,dark,a*.57,.23,0,.1,.46,.46);
+  }
+
+  for(let j=0;j<4;j++){
+   B(p,wood,0,.5,-.18+j*.12,1.53,.09,.105);
+  }
+
+  for(const y of [.74,.9]){
+   B(p,wood,0,y,-.27,1.53,.11,.09);
+  }
+ }
+
+ function tree(i,x,z,sc){
+  const p=place(i,x,z);
+
+  wall(i,x,z,.25*sc);
+
+  p.scale.setScalar(sc);
+
+  C(p,wood,0,1.52,0,.15,3.05);
+
+  const pal=[
+   [0xc65e85,0xef98a8,0xffc0bc],
+   [0x347f6c,0x57ae78,0x77c88a],
+   [0xc68a39,0xe1b74d,0xf2d078]
+  ][i];
+
+  for(let j=0;j<7;j++){
+   const a=j*2.4;
+
+   if(i===1){
+    const q=G(p,0,2.88,0);
+
+    q.rotation.y=a;
+
+    S(q,pal[j%3],.66,.05,0,.88,.12,.24).rotation.z=-.17;
+
+    S(q,pal[(j+1)%3],
+     1.18,-.18,0,.53,.105,.18).rotation.z=-.45;
+   }else{
+    R(p,pal[j%3],
+     .59*cos(a),2.64+(j%3)*.18,.59*sin(a),
+     .66,.62,.66);
+
+    R(p,pal[(j+1)%3],
+     .82*cos(a),2.91,.82*sin(a),
+     .36,.37,.36);
+   }
+  }
+ }
+
+ function pavilion(i,x,z){
+  if(occupied(i,x,z,2))return;
+
+  const p=place(i,x,z);
+
+  wall(i,x,z,2.2,1.7);
+
+  B(p,0xc19b72,0,.16,0,4.4,.28,3.5);
+
+  for(const a of [-1,1]){
+   for(const b of [-1,1]){
+    B(p,wood,a*1.8,1.3,b*1.35,.14,2.45,.14);
+   }
+  }
+
+  for(let j=0;j<10;j++){
+   B(p,wood,-2+j*.44,2.6,0,.14,.18,3.68);
+  }
+
+  for(let j=0;j<4;j++){
+   pot(p,-1.65+j*1.1,-1.2,0xf1a0ae);
+  }
+ }
+
+ function market(i,x,z){
+  if(occupied(i,x,z,1.6))return;
+
+  const p=place(i,x,z);
+
+  wall(i,x,z,1.7,1.15);
+
+  B(p,wood,0,.48,0,3,.95,1.75);
+  B(p,trim,0,1.06,0,3.38,.15,1.92);
+
+  for(const a of [-1,1]){
+   for(const b of [-1,1]){
+    B(p,wood,a*1.43,1.65,b*.84,.11,2,.11);
+   }
+  }
+
+  for(let j=0;j<9;j++){
+   B(p,j%2?0xf6ddb1:0x3597a1,
+    -1.5+j*.375,2.72,0,.375,.14,2.24).rotation.x=.1;
+  }
+
+  for(let j=0;j<7;j++){
+   S(p,[0xf8bd54,0xef9271,0x76c1a3][j%3],
+    -1.19+j*.39,1.23,.25,.16,.12,.16);
+  }
+ }
+
+ function turbine(i,x,z){
+  if(occupied(i,x,z,.7))return;
+
+  const p=place(i,x,z);
+
+  wall(i,x,z,.52);
+
+  C(p,0xd9ddd3,0,2.7,0,.17,5.4);
+  C(p,0x8b9997,0,.12,0,.52,.24);
+
+  const hub=G(roots[i],x,height(i,x,z)+5.42,z+.24);
+
+  for(let j=0;j<3;j++){
+   const a=G(hub);
+
+   a.rotation.z=j*2*PI/3;
+
+   S(a,trim,0,1.11,0,.13,1.16,.08);
+   S(a,0xeda84c,0,2.05,0,.09,.23,.08);
+  }
+
+  S(hub,0x597a83,0,0,.13,.24,.24,.19);
+
+  mills.push(hub);
+ }
+
+ function panels(i,x,z){
+  if(occupied(i,x,z,1.8))return;
+
+  const p=place(i,x,z);
+
+  wall(i,x,z,1.95,1.3);
+
+  B(p,0xb5b1a1,0,.1,0,3.8,.2,2.5);
+
+  for(const a of [-1,1]){
+   B(p,dark,a*1.07,.46,0,.13,.77,.13);
+  }
+
+  const q=G(p,0,.96,0);
+
+  q.rotation.x=-.38;
+
+  B(q,trim,0,0,0,3.5,.13,2.05);
+
+  for(let a=0;a<6;a++){
+   for(let b=0;b<4;b++){
+    B(q,0x285a83,
+     -1.44+a*.576,.085,-.75+b*.5,.54,.055,.47);
+   }
+  }
+ }
+
+ pavilion(0,12,-5);
+ pavilion(0,13,-28);
+ pavilion(0,-21,-8);
+
+ market(1,12,-4);
+ market(1,20,-8);
+ market(1,13,-28);
+
+ pavilion(1,-20,-10);
+
+ for(const [x,z] of [
+  [12,-5],[-12,-16],[20,-23],[-20,-23],[13,-28]
+ ]){
+  panels(2,x,z);
+ }
+
+ for(const [x,z] of [
+  [-13,-5],[12,-17],[5,-18],[-5,-32],[5,-33],[12,-30]
+ ]){
+  turbine(2,x,z);
+ }
+
+ const garden=place(0,-12,-16);
+
+ wall(0,-12,-16,2.55,1.75);
+
+ for(let k=0;k<4;k++){
+  B(garden,0x8c6748,-1.72+k*1.14,.16,0,.96,.26,2.45);
+
+  for(let j=0;j<5;j++){
+   S(garden,0x699b5a,
+    -1.72+k*1.14,.42,-.96+j*.48,.28,.26,.25);
+
+   S(garden,k%2?0xffa8bb:0xffde7d,
+    -1.72+k*1.14,.67,-.96+j*.48,.12,.1,.12);
+  }
+ }
+
+ label(0,-12,height(0,-12,-16)+1.1,-14.5,"育苗花園",2.4);
+
+ const tidal=place(1,8,-16);
+
+ wall(1,8,-16,1.95);
+
+ S(tidal,0x79c4c3,0,.045,0,1.45,.12,1.45);
+
+ for(let n=0;n<15;n++){
+  const a=n*2.4;
+
+  R(tidal,0x829aaa,
+   cos(a)*1.6,.16,sin(a)*1.6,.48,.34,.41);
+
+  for(let j=0;j<3;j++){
+   C(tidal,[0xff9c87,0xe7bd61,0x74b9b0][n%3],
+    cos(a)*1.7+j*.1,.38,sin(a)*1.7,
+    .055,.49).rotation.z=(j-1)*.45;
+  }
+ }
+
+ for(let i=0;i<3;i++){
+  for(const [x,z] of [
+   [-20,-10],[20,-10],[-11,-23],[11,-23],
+   [-5,-29],[5,-29],[-15,-27],[15,-27],[-3,5],[3,5]
+  ]){
+   lamp(i,x,z);
+  }
+
+  for(const [x,z] of [
+   [-16,-12],[16,-14],[-7,-25],[7,-26],[0,-32],[-4,7],[5,6]
+  ]){
+   bench(i,x,z);
+  }
+
+  for(const [x,z] of [
+   [-18,-9],[17,-10],[-8,-27],[8,-27]
+  ]){
+   if(!occupied(i,x,z,1.2)){
+    const p=place(i,x,z);
+
+    wall(i,x,z,1.14,.63);
+
+    B(p,0x997650,0,.1,0,2.25,.2,1.25);
+
+    for(let j=0;j<6;j++){
+     pot(p,-.88+j*.35,0,[0xf7a4b5,0xffd776,0xf3be59][i]);
+    }
+   }
+  }
+
+  for(let j=0;j<64;j++){
+   const a=j*2.399963;
+   const r=11+(j%8)*1.65;
+   const x=cos(a)*r;
+   const z=-13+sin(a)*r*.95;
+
+   if(
+    coast(x,z)>10.7||
+    occupied(i,x,z,.8)||
+    pathAt(x,z)||
+    Math.hypot(x,z)<10||
+    missionPositions[i].some(([a,b])=>Math.hypot(x-a,z-b)<2.3)
+   )continue;
+
+   tree(i,x,z,.85+(j%3)*.13);
+  }
+
+  const p=groups[i];
+
+  for(let j=0;j<340;j++){
+   const a=j*2.399963;
+   const r=9+(j%19)*.91;
+   const x=cos(a)*r;
+   const z=-13+sin(a)*r*.96;
+
+   if(
+    Math.hypot(x,z)<9.6||
+    coast(x,z)>10.25||
+    pathAt(x,z)||
+    occupied(i,x,z,.35)
+   )continue;
+
+   const h=height(i,x,z);
+
+   for(let k=0;k<3;k++){
+    M(p,4,i===2?0xb9ab4f:0x57965f,
+     x+(k-1)*.13,h+.12,z,.065,.27,.065)
+     .rotation.z=(k-1)*.4;
+   }
+
+   if(j%3===0){
+    S(p,[0xf6a5ba,0xffe9a0,0xffc56f][i],
+     x,h+.28,z,.115,.095,.115);
+   }
+  }
+
+  batch(p);
+  roots[i].add(p);
+ }
+
+ // =====================================
+ // 戶外碰撞與路徑搜尋
+ // =====================================
+
+ let residents=[];
+
+ free=function(x,z){
+  if(level<0)return false;
+
+  const dockLane=Math.abs(x)<.62&&z>9.6&&z<=14.52;
+
+  if(!dockLane&&coast(x,z)>10.95)return false;
+
+  if(walls[level].some(([a,b,w,d])=>
+   Math.abs(x-a)<=w&&Math.abs(z-b)<=d
+  ))return false;
+
+  if(items.some(o=>
+   !o.exit&&o.m.visible&&
+   Math.abs(x-o.x)<=o.size[0]&&
+   Math.abs(z-o.z)<=o.size[1]
+  ))return false;
+
+  return !residents[level]||
+   Math.hypot(x-residents[level].x,z-residents[level].z)>=.63;
+ };
+
+ function findRoute(sx,sz,tx,tz,ok,reach=.3,grid=.4,limit=16000){
+  const open=[{
+   x:sx,z:sz,i:0,j:0,g:0,
+   f:Math.hypot(tx-sx,tz-sz),p:null
+  }];
+
+  const seen=new Map([["0,0",0]]);
+
+  const dirs=[
+   [1,0],[-1,0],[0,1],[0,-1],
+   [1,1],[1,-1],[-1,1],[-1,-1]
+  ];
+
+  for(let n=0;open.length&&n<limit;n++){
+   let best=0;
+
+   for(let k=1;k<open.length;k++){
+    if(open[k].f<open[best].f)best=k;
+   }
+
+   const p=open[best];
+
+   open[best]=open.at(-1);
+   open.pop();
+
+   if(Math.hypot(p.x-tx,p.z-tz)<=reach){
+    const out=[];
+
+    for(let q=p;q.p;q=q.p){
+     out.push({x:q.x,z:q.z});
+    }
+
+    return out.reverse();
+   }
+
+   for(const [di,dj] of dirs){
+    const i=p.i+di;
+    const j=p.j+dj;
+    const x=sx+i*grid;
+    const z=sz+j*grid;
+    const g=p.g+grid*(di&&dj?Math.SQRT2:1);
+    const key=i+","+j;
+
+    if(
+     g>=(seen.get(key)??Infinity)||
+     !ok(x,z)||
+     di&&dj&&(!ok(x,p.z)||!ok(p.x,z))
+    )continue;
+
+    seen.set(key,g);
+
+    open.push({
+     x,z,i,j,g,
+     f:g+Math.max(0,Math.hypot(x-tx,z-tz)-reach),
+     p
+    });
+   }
+  }
+
+  return null;
+ }
+
+ fly=function(o){
+  if(!active())return;
+
+  keys.clear();
+  dest=null;
+  route=[];
+
+  if(wide||closeup)follow();
+
+  const r=findRoute(
+   P.x,P.z,o.x,o.z,
+   free,o.exit?.51:o.m?1.48:.27
+  );
+
+  if(r){
+   route=r;
+   dest=o;
+  }else{
+   say("有障礙物，請點附近的步道。");
+  }
+ };
+
+ canvas.onpointerup=e=>{
+  if(
+   !touch.delete(e.pointerId)||
+   touch.size||
+   dragged||
+   !active()
+  )return;
+
+  const r=canvas.getBoundingClientRect();
+
+  ray.setFromCamera({
+   x:(e.clientX-r.left)*2/r.width-1,
+   y:1-(e.clientY-r.top)*2/r.height
+  },cam);
+
+  const hit=ray.intersectObject(lands[level],false)[0];
+
+  if(!hit)return;
+
+  const {x,z}=roots[level].worldToLocal(hit.point.clone());
+
+  if(Math.abs(x)<1.35&&z>10){
+   return fly(items.at(-1));
+  }
+
+  if(free(x,z)){
+   fly({x,z});
+  }else{
+   say("請點選可通行的步道。");
+  }
+ };
+
+ const priorMove=move;
+
+ move=dt=>priorMove(Math.min(dt*1.32,.085));
+
+ // =====================================
+ // 六位獨立角色外觀
+ // =====================================
+
+ const profiles=[
+  {
+   skin:0xe7b18b,hair:0x493126,iris:"#855835",
+   coat:0x627e44,pants:0x796143,shoe:0x493e31,
+   accent:0xe6bf65,scale:1.06,wide:1.10,
+   face:[.215,.238,.209],eyes:[37,44],
+   speed:1.04,stride:1.20,swing:.23,lift:.096
+  },
+  {
+   skin:0xffd8bc,hair:0x81492d,iris:"#88512f",
+   coat:0xf5dfb3,pants:0xe5b29f,shoe:0x9c6650,
+   accent:0xe68b94,scale:.89,wide:.88,
+   face:[.233,.244,.218],eyes:[47,57],
+   speed:1.19,stride:1.03,swing:.31,lift:.124
+  },
+  {
+   skin:0xf2c4ac,hair:0x263955,iris:"#347e91",
+   coat:0x357b93,pants:0x354f69,shoe:0x253a46,
+   accent:0x70d8d6,scale:1.02,wide:.95,
+   face:[.204,.264,.211],eyes:[43,49],
+   speed:1.10,stride:1.25,swing:.24,lift:.104
+  },
+  {
+   skin:0xcb9573,hair:0x272a32,iris:"#493d31",
+   coat:0xfff1da,pants:0x547889,shoe:0x664b38,
+   accent:0x34778a,scale:1.01,wide:1.13,
+   face:[.235,.231,.218],eyes:[38,42],
+   speed:.97,stride:1.12,swing:.19,lift:.086
+  },
+  {
+   skin:0xf2bf9e,hair:0x803e2c,iris:"#a46c3d",
+   coat:0xd99438,pants:0x3e505e,shoe:0x634632,
+   accent:0xf4d477,scale:1.08,wide:1.00,
+   face:[.207,.259,.214],eyes:[42,52],
+   speed:1.25,stride:1.31,swing:.32,lift:.120
+  },
+  {
+   skin:0xf5c7a8,hair:0xa8794a,iris:"#678151",
+   coat:0xeedbaf,pants:0x65948d,shoe:0x855b40,
+   accent:0xe2a661,scale:.94,wide:.95,
+   face:[.234,.242,.220],eyes:[43,48],
+   speed:1.13,stride:1.07,swing:.27,lift:.112
+  }
+ ];
+
+ function cleanMeshes(g){
+  for(const m of [...g.children]){
+   if(m.isMesh)g.remove(m);
+  }
+ }
+
+ function ring(p,c,x,y,z,r,tube){
+  const m=new T.Mesh(
+   new T.TorusGeometry(r,tube,8,32),
+   new T.MeshLambertMaterial({color:c})
+  );
+
+  m.position.set(x,y,z);
+
+  p.add(m);
+
+  return m;
+ }
+
+ function recolorFace(a,d,k){
+  const faceMesh=a.head.children.find(m=>m.isMesh&&m.material.map);
+
+  const cv=document.createElement("canvas");
+
+  cv.width=cv.height=512;
+
+  const ctx=cv.getContext("2d");
+  const tex=new T.CanvasTexture(cv);
+
+  tex.colorSpace=T.SRGBColorSpace;
+  tex.generateMipmaps=false;
+  tex.minFilter=T.LinearFilter;
+
+  faceMesh.material=new T.MeshBasicMaterial({map:tex});
+  faceMesh.scale.set(...d.face);
+
+  let last="";
+
+  function oval(x,y,rx,ry,c){
+   ctx.beginPath();
+   ctx.ellipse(x,y,rx,ry,0,0,2*PI);
+   ctx.fillStyle=c;
+   ctx.fill();
+  }
+
+  function curve(x,y,cx,cy,ex,ey,w,c){
+   ctx.beginPath();
+   ctx.moveTo(x,y);
+   ctx.quadraticCurveTo(cx,cy,ex,ey);
+   ctx.lineWidth=w;
+   ctx.strokeStyle=c;
+   ctx.lineCap="round";
+   ctx.stroke();
+  }
+
+  return (t,exp)=>{
+   const blink=(t+k*.63)%3.8<.13;
+   const look=Math.round(3*Math.sin(t*1.15+k));
+   const joy=exp==="joy";
+   const think=exp==="think";
+
+   const key=[blink,look,exp].join("/");
+
+   if(key===last)return;
+
+   last=key;
+
+   const color=new T.Color(d.skin);
+
+   const gradient=ctx.createLinearGradient(0,120,0,470);
+
+   gradient.addColorStop(
+    0,"#"+color.clone().offsetHSL(0,0,-.05).getHexString()
+   );
+
+   gradient.addColorStop(
+    1,"#"+color.clone().offsetHSL(0,0,.052).getHexString()
+   );
+
+   ctx.fillStyle=gradient;
+
+   ctx.fillRect(0,0,512,512);
+
+   for(const j of [-1,1]){
+    const x=256+j*(k===1?95:91);
+    const y=k===3?283:276;
+    const rx=d.eyes[0];
+    const ry=d.eyes[1];
+
+    curve(
+     x-37,y-78,
+     x,y-89+(think&&j===1?-12:0),
+     x+37,y-80,
+     7,"#"+new T.Color(d.hair).getHexString()
+    );
+
+    if(blink||joy){
+     curve(
+      x-rx,y,x,y+(joy?-34:12),x+rx,y,
+      9,"#392832"
+     );
+    }else{
+     oval(x,y,rx,ry,"#fff8ed");
+     oval(x+look,y+1,rx*.64,ry*.86,d.iris);
+     oval(x+look,y,rx*.32,ry*.53,"#251f2b");
+     oval(x+look-9,y-14,8,11,"#ffffff");
+
+     curve(
+      x-rx,y-3,x,y-ry-17,x+rx,y-3,
+      k===1||k===2||k===4?10:7,
+      "#392832"
+     );
+    }
+
+    oval(x+j*41,340,k===1?34:25,12,"#e9968f55");
+
+    if(k===0||k===3||k===5){
+     for(let n=0;n<3;n++){
+      oval(x+j*(23+n*14),327+(n%2)*7,2.6,2.5,"#9e6547");
+     }
+    }
+   }
+
+   curve(254,319,247,337,260,337,4,"#bc846b");
+
+   if(joy){
+    oval(256,381,31,20,"#8f4650");
+    oval(256,390,19,6,"#f3a298");
+   }else{
+    curve(231,379,256,think?372:396,281,378,5,"#9b5453");
+   }
+
+   tex.needsUpdate=true;
+  };
+ }
+
+ function styleCharacter(a,k){
+  const d=profiles[k];
+  const h=a.head;
+  const b=a.body;
+
+  const {skin,hair,wide:w}=d;
+
+  const face=recolorFace(a,d,k);
+
+  for(const m of [...h.children]){
+   if(m.isMesh&&!m.material.map)h.remove(m);
+  }
+
+  cleanMeshes(b);
+
+  a.tail.clear();
+  a.scarf.clear();
+  a.p.scale.setScalar(d.scale);
+  a.head.scale.set(1,1,1);
+
+  S(h,hair,0,.078,-.053,.239,.222,.218);
+  S(h,hair,0,-.038,-.115,.219,k===2?.246:.18,.146);
+
+  for(const j of [-1,1]){
+   S(h,skin,j*.209,-.035,.018,.035,.056,.033);
+
+   lock(
+    h,hair,
+    [j*.14,.168,.09],
+    [j*.24,.074,.158],
+    [j*.202,[1,2,4].includes(k)?-.22:-.045,.097],
+    .061
+   );
+  }
+
+  for(let n=-3;n<=3;n++){
+   const x=n*.051;
+
+   lock(
+    h,hair,
+    [x,.19,.028],
+    [x-.025,.205,.196],
+    [
+     x+([2,4].includes(k)?.084:-.034),
+     .05+Math.abs(n)*.013,
+     .228-Math.abs(x)*.24
+    ],
+    .061
+   );
+  }
+
+  if(k===0||k===3){
+   C(h,k===0?0xd1a35e:0xd5c394,0,.2,0,.33,.042);
+
+   cloth(
+    h,k===0?0xe4bc77:0xb5a77e,
+    0,.27,-.012,.19,.24,.145
+   );
+
+   C(h,d.accent,0,.225,-.012,.24,.044);
+  }
+
+  if(k===1){
+   a.tail.position.set(0,.03,-.072);
+
+   for(const j of [-1,1]){
+    S(a.tail,d.accent,j*.20,.015,-.015,.051,.060,.052);
+
+    for(let n=0;n<3;n++){
+     lock(
+      a.tail,hair,
+      [j*.21,.02,-.04],
+      [j*(.31+n*.03),-.12,-.15],
+      [j*(.24+n*.03),-.42,-.12],
+      .077
+     );
+    }
+   }
+
+   for(let n=0;n<5;n++){
+    S(h,0xfbe6bd,
+     -.188+.043*cos(n*1.257),
+     .144+.043*sin(n*1.257),
+     .155,.043,.041,.027);
+   }
+  }
+
+  if(k===2||k===4){
+   a.tail.position.set(0,.06,-.11);
+
+   for(let n=-2;n<=2;n++){
+    lock(
+     a.tail,hair,
+     [n*.068,.02,-.03],
+     [n*.1,-.27,-.1],
+     [n*.103,-.59,-.075],
+     .10
+    );
+   }
+  }
+
+  if(k===2){
+   for(const j of [-1,1]){
+    S(h,0x344653,j*.1,.165,.197,.087,.049,.035);
+    S(h,0x90dfe1,j*.1,.165,.225,.067,.034,.016);
+   }
+  }
+
+  if(k===4){
+   S(h,0xf1d59a,-.16,.115,.168,.055,.028,.022);
+  }
+
+  if(k===5){
+   for(const j of [-1,1]){
+    ring(h,0x4b5a52,j*.093,-.018,.207,.083,.011);
+   }
+
+   B(h,0x4b5a52,0,-.008,.228,.045,.014,.015);
+  }
+
+  C(b,skin,0,.573,0,.083,.174);
+
+  cloth(b,d.coat,0,.358,0,.202*w,.151*w,.365,.73);
+  cloth(b,k===5?d.pants:d.coat,0,.095,0,.151*w,.218*w,.236,.76);
+
+  if(k===1){
+   cloth(b,d.coat,0,-.048,0,.15,.275,.365,.79);
+   cloth(b,0xf7eee0,0,-.216,0,.27,.278,.033,.79);
+   cloth(b,d.accent,0,.129,0,.158,.170,.045,.80);
+  }else if(k===3){
+   for(const y of [.135,.23,.325,.42]){
+    cloth(b,d.accent,0,y,0,.18*w,.18*w,.047,.79);
+   }
+  }else if(k===5){
+   B(b,d.pants,0,.32,.123,.225,.23,.040);
+
+   for(const j of [-1,1]){
+    B(b,d.pants,j*.107,.45,.124,.052,.25,.035).rotation.z=j*.12;
+   }
+  }else{
+   for(const j of [-1,1]){
+    B(b,0xf2e3bc,j*.073,.462,.134,.057,.234,.025)
+     .rotation.z=-j*.48;
+
+    B(b,d.accent,j*.113,.31,.144,.1,.093,.036);
+   }
+
+   cloth(b,0x504b3d,0,.121,0,.175*w,.178*w,.055,.78);
+
+   B(b,0x936840,0,.35,-.166,.31,.31,.15);
+  }
+
+  for(let j=0;j<2;j++){
+   const {leg,knee,foot}=a.legs[j];
+   const {arm,elbow}=a.arms[j];
+   const side=j?1:-1;
+
+   [leg,knee,foot,arm,elbow].forEach(cleanMeshes);
+
+   const short=k===1||k===3;
+   const sleeve=[1,3,5].includes(k);
+
+   cloth(
+    leg,short?skin:d.pants,
+    0,-.23,0,.093*w,.071*w,.46
+   );
+
+   if(short){
+    cloth(leg,d.pants,0,-.115,0,.106*w,.094*w,.24);
+   }
+
+   S(knee,short?skin:d.pants,0,0,0,.069*w,.077,.07*w);
+
+   cloth(
+    knee,short?skin:d.pants,
+    0,-.19,0,.071*w,.064*w,.39
+   );
+
+   cloth(knee,d.shoe,0,-.377,0,.075,.076,.145);
+
+   S(foot,d.shoe,0,-.035,.049,.088*w,.088,.151);
+   S(foot,0x39413f,0,-.092,.049,.09*w,.036,.155);
+
+   arm.position.x=side*.208*w;
+
+   S(arm,d.coat,0,-.038,0,.089*w,.104,.091);
+
+   cloth(arm,d.coat,0,-.135,0,.083*w,.066*w,.265);
+
+   if(sleeve){
+    cloth(arm,d.accent,0,-.242,0,.076,.074,.05);
+   }
+
+   cloth(
+    elbow,sleeve?skin:d.coat,
+    0,-.135,0,.060*w,.044,.267
+   );
+
+   S(elbow,skin,0,-.307,.012,.05,.072,.052);
+  }
+
+  a.profile=d;
+
+  face(0,"idle");
+
+  return face;
+ }
+
+ // =====================================
+ // 自然步態與腳部地形適應
+ // =====================================
+
+ pose=function(a,t,phase=0,power=0,run=0){
+  const d=a.profile||{
+   scale:1,stride:1.40,swing:.31,lift:.115
+  };
+
+  const main=a===hero;
+  const w=clamp(power,0,1);
+  const s=phase*2*PI;
+  const r=main?run:0;
+
+  const span=(main?1.40+1.08*r:d.stride)/d.scale;
+  const contact=.61-.20*r;
+
+  const pos=main?P:a.p.parent.position;
+  const theta=a.p.rotation.y;
+
+  const feet=[];
+
+  let top=1.048;
+
+  for(let j=0;j<2;j++){
+   const side=j?1:-1;
+   const f=(phase+.5*j)%1;
+   const u=clamp((f-contact)/(1-contact),0,1);
+   const lift=Math.sin(PI*u)**2;
+
+   const z=w*span*(contact/2-f+smooth(u));
+   const x=side*.102*d.scale;
+
+   const localZ=z*d.scale;
+
+   let terrain=0;
+
+   if(level>=0&&!trip){
+    const X=pos.x+
+     Math.cos(theta)*x+
+     Math.sin(theta)*localZ;
+
+    const Z=pos.z-
+     Math.sin(theta)*x+
+     Math.cos(theta)*localZ;
+
+    terrain=clamp(
+     ((Math.abs(X)<.8&&Z>9.75?.895:height(level,X,Z))-pos.y)
+      /d.scale,
+     -.18,.18
+    );
+   }
+
+   const ankle=.128+w*(terrain+lift*(d.lift+.19*r));
+
+   top=Math.min(
+    top,
+    ankle+Math.sqrt(Math.max(.001,.916**2-z*z))
+   );
+
+   feet.push({side,f,u,lift,z,ankle});
+  }
+
+  const hip=Math.min(
+   top,
+   1.048-w*(.021+.077*r+(.018+.038*r)*Math.cos(2*s-.32))
+  );
+
+  const lean=w*(.035+.15*r);
+
+  a.hip.position.set(-.022*w*Math.sin(s),hip,0);
+
+  a.body.rotation.set(
+   lean+.006*Math.sin(2*t),
+   -.075*w*Math.cos(s),
+   .016*w*Math.sin(s)
+  );
+
+  a.head.rotation.set(
+   -lean*.84+.009*Math.sin(t*2),
+   .026*Math.sin(t*1.3)+.042*w*Math.cos(s),
+   -.008*w*Math.sin(s)
+  );
+
+  a.tail.rotation.x=.045*Math.sin(t*2.6)+w*(.09+.10*Math.cos(s*2));
+  a.tail.rotation.z=.045*w*Math.sin(s);
+
+  a.scarf.rotation.x=.06*Math.sin(t*3)+w*(.37+.25*r);
+
+  feet.forEach(({side,f,u,lift,z,ankle},j)=>{
+   const {leg,knee,foot}=a.legs[j];
+   const {arm,elbow}=a.arms[j];
+
+   const h=hip-ankle;
+
+   const bend=Math.acos(
+    clamp(Math.hypot(h,z)/.92,0,1)
+   );
+
+   leg.rotation.x=-Math.atan2(z,h)-bend;
+   knee.rotation.x=2*bend;
+
+   foot.rotation.x=
+    -leg.rotation.x-2*bend+
+    w*(.18+.23*r)*lift*Math.cos(PI*u);
+
+   arm.rotation.z=side*(.10+.03*w);
+
+   arm.rotation.x=
+    .055+w*(d.swing+.26*r)*Math.cos(2*PI*f-.18)+w*r*.20;
+
+   elbow.rotation.x=
+    -.13-w*(.12+.12*Math.max(0,Math.cos(2*PI*f))+.56*r);
+  });
+ };
+
+ // =====================================
+ // 每島一位關主、一位居民
+ // =====================================
+
+ const residentData=[
+  {
+   name:"小葵",x:15,z:-17,
+   text:"森林研究站旁有育苗花園，我們會種植原生植物，照顧授粉昆蟲。記得把垃圾分類後送到回收桶！"
+  },
+  {
+   name:"阿浪",x:14,z:-16,
+   text:"回收碼頭會把海廢分類後運走。遇到受困海龜時，保持安全距離並通報專業救援人員喔！"
+  },
+  {
+   name:"米米",x:10,z:-20,
+   text:"那邊的太陽能板和風車能提供再生能源。沒有人使用的電器，也記得關閉電源！"
+  }
+ ];
+
+ residents=residentData.map((d,i)=>{
+  const a=actor(i+1);
+
+  const residentFace=styleCharacter(a,i*2+1);
+
+  faces[i+1]=styleCharacter(friends[i],i*2);
+
+  const holder=G(roots[i],d.x,ground(i,d.x,d.z),d.z);
+
+  holder.name="resident:"+d.name;
+
+  holder.add(a.p);
+
+  a.p.rotation.y=.25+i;
+
+  holder.visible=false;
+
+  return {...d,a,holder,faceFn:residentFace};
+ });
+
+ function syncPeople(){
+  for(let i=0;i<3;i++){
+   const visible=level===i&&!trip;
+
+   friends[i].p.visible=visible;
+   residents[i].holder.visible=visible;
+  }
+ }
+
+ // =====================================
+ // 居民及關主自由走動
+ // =====================================
+
+ function npcOpen(x,z,self,other){
+  if(coast(x,z)>10.55)return false;
+
+  if(walls[level].some(([a,b,w,d])=>
+   Math.abs(x-a)<w+.12&&Math.abs(z-b)<d+.12
+  ))return false;
+
+  if(items.some(o=>
+   o!==self&&!o.exit&&o.m.visible&&
+   Math.abs(x-o.x)<o.size[0]+.15&&
+   Math.abs(z-o.z)<o.size[1]+.15
+  ))return false;
+
+  if(other&&Math.hypot(x-other.x,z-other.z)<.95){
+   return false;
+  }
+
+  return true;
+ }
+
+ function npcClear(a,b,ok){
+  const d=Math.hypot(a.x-b.x,a.z-b.z);
+  const n=Math.max(1,Math.ceil(d/.25));
+
+  for(let j=1;j<=n;j++){
+   if(!ok(
+    mix(a.x,b.x,j/n),
+    mix(a.z,b.z,j/n)
+   ))return false;
+  }
+
+  return true;
+ }
+
+ function chooseWalk(p,other){
+  const ok=(x,z)=>npcOpen(x,z,p,other);
+
+  for(let j=0;j<22;j++){
+   const a=Math.random()*2*Math.PI;
+   const r=3+Math.random()*8;
+
+   const q={
+    x:p.x+Math.sin(a)*r,
+    z:p.z+Math.cos(a)*r
+   };
+
+   if(ok(q.x,q.z)&&npcClear(p,q,ok)){
+    return [q];
+   }
+  }
+
+  for(let j=0;j<5;j++){
+   const a=Math.random()*2*Math.PI;
+   const r=4+Math.random()*9;
+
+   const x=p.x+Math.sin(a)*r;
+   const z=p.z+Math.cos(a)*r;
+
+   if(!ok(x,z))continue;
+
+   const route=findRoute(p.x,p.z,x,z,ok,.50,.55,6000);
+
+   if(route?.length)return route;
+  }
+
+  return [];
+ }
+
+ function wander(p,actorObj,faceFn,dt,t,other,isBoss){
+  const w=p.walk??={
+   phase:0,
+   power:0,
+   wait:Math.random()*1.2,
+   route:[],
+   hello:false,
+   wave:0,
+   speed:0
+  };
+
+  if(!w.route)w.route=[];
+
+  const d=Math.hypot(P.x-p.x,P.z-p.z);
+  const greeting=d<2.8;
+
+  const profile=actorObj.profile;
+
+  if(greeting&&!w.hello){
+   w.hello=true;
+   w.wave=1.45;
+  }
+
+  if(d>3.6)w.hello=false;
+
+  w.wave=Math.max(0,(w.wave||0)-dt);
+
+  let yaw=actorObj.p.rotation.y;
+  let dist=0;
+  let q=null;
+  let len=0;
+
+  const pause=
+   greeting||box.open||
+   document.getElementById("journal").open||
+   (isBoss&&dest===p);
+
+  if(pause){
+   if(greeting||dest===p){
+    yaw=Math.atan2(P.x-p.x,P.z-p.z);
+   }
+  }else{
+   w.wait=(w.wait||0)-dt;
+
+   if(!w.route.length&&w.wait<=0){
+    w.route=chooseWalk(p,other);
+    w.wait=w.route.length?0:.35+Math.random();
+   }
+
+   while(
+    w.route.length&&
+    Math.hypot(w.route[0].x-p.x,w.route[0].z-p.z)<.035
+   ){
+    w.route.shift();
+
+    if(!w.route.length){
+     w.wait=.60+Math.random()*1.4;
+    }
+   }
+
+   if(w.route.length){
+    q=w.route[0];
+    len=Math.hypot(q.x-p.x,q.z-p.z);
+
+    yaw=Math.atan2(q.x-p.x,q.z-p.z);
+   }
+  }
+
+  const diff=Math.atan2(
+   Math.sin(yaw-actorObj.p.rotation.y),
+   Math.cos(yaw-actorObj.p.rotation.y)
+  );
+
+  actorObj.p.rotation.y+=clamp(diff,-5.3*dt,5.3*dt);
+
+  const turn=Math.max(0,Math.cos(diff));
+
+  const target=q?
+   profile.speed*turn*
+   (w.route.length===1?Math.min(1,Math.sqrt(len/.55)):1)
+   :0;
+
+  w.speed=damp(
+   w.speed||0,
+   target,
+   target>(w.speed||0)?4.6:8,
+   dt
+  );
+
+  if(q&&len>.001){
+   const ds=Math.min(len,w.speed*dt*turn);
+
+   const nx=p.x+(q.x-p.x)*ds/len;
+   const nz=p.z+(q.z-p.z)*ds/len;
+
+   if(
+    npcOpen(nx,nz,p,other)&&
+    Math.hypot(nx-P.x,nz-P.z)>.65
+   ){
+    p.x=nx;
+    p.z=nz;
+    dist=ds;
+
+    (isBoss?p.m:p.holder).position.set(
+     nx,height(level,nx,nz),nz
+    );
+   }else{
+    w.route=[];
+    w.wait=.30+Math.random()*.85;
+    w.speed=0;
+   }
+  }
+
+  w.phase=((w.phase||0)+dist/profile.stride)%1;
+
+  w.power=damp(
+   w.power||0,
+   clamp(dist/(Math.max(dt,.001)*profile.speed),0,1),
+   10,dt
+  );
+
+  pose(actorObj,t,w.phase,w.power);
+
+  actorObj.arms[1].elbow.rotation.z=0;
+
+  if(w.wave>0){
+   const q=Math.sin(Math.PI*w.wave/1.45);
+
+   actorObj.arms[1].arm.rotation.z+=q*1.32;
+   actorObj.arms[1].elbow.rotation.z=
+    q*(.86+.19*Math.sin(12*t));
+  }
+
+  faceFn(
+   t+.4,
+   w.wave>.2?"joy":
+   box.open&&quiz&&isBoss?"think":"idle"
+  );
+ }
+
+ stroll=function(t,dt){
+  if(level<0||trip)return;
+
+  const boss=items.find(o=>o.npc);
+  const r=residents[level];
+
+  if(!boss||!r)return;
+
+  wander(
+   boss,friends[level],faces[level+1],
+   dt,t,r,true
+  );
+
+  wander(
+   r,r.a,r.faceFn,
+   dt,t+.7,boss,false
+  );
+ };
+
+ const oldEnter=enter;
+
+ enter=function(i){
+  oldEnter(i);
+
+  syncPeople(clock.elapsedTime);
+
+  say("抵達"+names[i]+"｜探索聚落、尋找任務與關主");
+ };
+
+ const nearbyResident=()=>{
+  if(level<0||trip)return null;
+
+  const r=residents[level];
+
+  return Math.hypot(P.x-r.x,P.z-r.z)<1.65?r:null;
+ };
+
+ const oldInteract=interact;
+
+ interact=function(){
+  if(!active())return;
+
+  const r=nearbyResident();
+
+  if(r&&!near()){
+   modal(r.name,r.text);
+
+   button("繼續探索",()=>box.close(),true);
+
+   return;
+  }
+
+  oldInteract();
+ };
+
+ document.getElementById("go").onclick=()=>interact();
+
+ // =====================================
+ // 鏡頭及大型群島全景
+ // =====================================
+
+ const oldFollow=follow;
+ const oldFull=full;
+
+ follow=function(){
+  oldFollow();
+
+  want=10.5;
+  elev=.40;
+ };
+
+ full=function(){
+  oldFull();
+
+  want=180/Math.min(1,cam.aspect);
+ };
+
+ zoom=function(f){
+  want=clamp(
+   want*f,
+   closeup?.72:3.1,
+   240/Math.min(1,cam.aspect)
+  );
+ };
+
+ if(level<0){
+  want=distance=180/Math.min(1,cam.aspect);
+ }
+
+ // =====================================
+ // 大型島嶼小地圖
+ // =====================================
+
+ const mapCanvas=document.getElementById("chart");
+
+ const outline=Array.from({length:100},(_,j)=>{
+  const a=j*Math.PI*2/100;
+  const dx=Math.cos(a);
+  const dz=Math.sin(a);
+
+  let lo=0;
+  let hi=55;
+
+  for(let k=0;k<14;k++){
+   const r=(lo+hi)/2;
+
+   if(coast(dx*r,dz*r)<10.95){
+    lo=r;
+   }else{
+    hi=r;
+   }
+  }
+
+  return [
+   dx*(lo+hi)/2,
+   dz*(lo+hi)/2
+  ];
+ });
+
+ function drawMap(){
+  if(!mapCanvas||level<0||trip||wide||closeup)return;
+
+  const c=mapCanvas.getContext("2d");
+  const W=mapCanvas.width;
+  const H=mapCanvas.height;
+  const s=Math.min(W,H)/83;
+
+  c.setTransform(1,0,0,1,0,0);
+
+  c.fillStyle="#286779";
+  c.fillRect(0,0,W,H);
+
+  c.save();
+
+  c.translate(W/2,H/2);
+  c.rotate(angle);
+
+  c.beginPath();
+
+  outline.forEach(([x,z],j)=>{
+   if(j)c.lineTo(x*s,z*s);
+   else c.moveTo(x*s,z*s);
+  });
+
+  c.closePath();
+
+  c.fillStyle=["#88ad73","#a9cb91","#b7af69"][level];
+  c.fill();
+
+  c.strokeStyle="#eed6a2";
+  c.lineWidth=5;
+  c.stroke();
+
+  c.strokeStyle="#ead2a2";
+  c.lineWidth=1.25*s;
+  c.lineJoin="round";
+  c.lineCap="round";
+
+  road.forEach(row=>{
+   c.beginPath();
+
+   row.forEach(([x,z],j)=>{
+    if(j)c.lineTo(x*s,z*s);
+    else c.moveTo(x*s,z*s);
+   });
+
+   c.stroke();
+  });
+
+  c.fillStyle="#e6c18a";
+  c.fillRect(-.95*s,9.7*s,1.9*s,5.5*s);
+
+  c.fillStyle="#385c5966";
+
+  walls[level].forEach(([x,z,w,d])=>{
+   c.fillRect(
+    (x-w)*s,(z-d)*s,
+    2*w*s,2*d*s
+   );
+  });
+
+  if(route.length){
+   c.strokeStyle="#fff0ab";
+   c.lineWidth=2;
+   c.setLineDash([4,4]);
+
+   c.beginPath();
+   c.moveTo(P.x*s,P.z*s);
+
+   route.forEach(q=>{
+    c.lineTo(q.x*s,q.z*s);
+   });
+
+   c.stroke();
+
+   c.setLineDash([]);
+  }
+
+  function dot(x,z,r,color){
+   c.beginPath();
+   c.arc(x*s,z*s,r,0,2*Math.PI);
+   c.fillStyle=color;
+   c.fill();
+  }
+
+  items.forEach(o=>{
+   if(!o.done&&o!==bag){
+    dot(o.x,o.z,6,"#284a52");
+    dot(o.x,o.z,4,o.npc?"#ed6654":"#fff0bc");
+   }
+  });
+
+  const r=residents[level];
+
+  dot(r.x,r.z,4,"#a8e4df");
+
+  dot(P.x,P.z,7,"#173a48");
+  dot(P.x,P.z,5,"#fff");
+
+  c.restore();
+ }
+
+ // =====================================
+ // 建築遮擋與文字防穿模
+ // =====================================
+
+ function hideOccludedTags(){
+  if(
+   level<0||trip||wide||
+   document.body.classList.contains("interior")
+  )return;
+
+  const from=roots[level].worldToLocal(cam.position.clone());
+
+  for(const o of items){
+   if(o.tag.hidden)continue;
+
+   const to=roots[level].worldToLocal(
+    o.m.getWorldPosition(new V())
+   );
+
+   to.y+=o.exit||o.npc||level===2?2.48:1.29;
+
+   const len=Math.hypot(to.x-from.x,to.z-from.z);
+
+   const n=Math.max(1,Math.ceil(len/.35));
+
+   for(let k=1;k<n-1;k++){
+    const t=k/n;
+
+    const x=mix(from.x,to.x,t);
+    const z=mix(from.z,to.z,t);
+    const y=mix(from.y,to.y,t);
+
+    if(walls[level].some(([a,b,w,d])=>
+     w>1.5&&d>1.0&&
+     Math.abs(x-a)<w-.1&&
+     Math.abs(z-b)<d-.1&&
+     y<height(level,a,b)+3.2
+    )){
+     o.tag.hidden=true;
+     break;
+    }
+   }
+  }
+ }
+
+ const renderBefore=renderer.render.bind(renderer);
+
+ renderer.render=function(scene,camera){
+  syncPeople(clock.elapsedTime);
+
+  if(active()&&nearbyResident()&&!near()){
+   document.getElementById("go").textContent="交談 E";
+  }
+
+  hideOccludedTags();
+
+  renderBefore(scene,camera);
+
+  drawMap();
+ };
+
+ syncPeople(0);
+
+ window.__expandedIslands=true;
+}
+</script>
+</body>
+</html>

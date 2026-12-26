@@ -1,0 +1,4973 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>地球守護者｜潮汐群島</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ overflow:hidden;
+ background:#78b6c9;
+ color:#234650;
+ font-family:"PingFang TC","Microsoft JhengHei",sans-serif;
+}
+main,#view,#game{
+ position:absolute;
+ inset:0;
+ width:100%;
+ height:100%;
+ overflow:hidden;
+}
+#game{
+ display:block;
+ cursor:grab;
+ touch-action:none;
+}
+#game:active{cursor:grabbing}
+
+button{
+ font:inherit;
+ font-weight:650;
+ color:#fffbea;
+ background:#194554ee;
+ padding:10px 15px;
+ border:none;
+ border-radius:22px;
+ cursor:pointer;
+ box-shadow:0 3px 0 #12323e25;
+ transition:background .15s,filter .15s;
+ touch-action:manipulation;
+}
+button:hover{filter:brightness(1.12)}
+button:disabled{opacity:.53;cursor:default}
+
+.gold{
+ background:#ffdb85;
+ color:#28434b;
+}
+header,footer,nav,#lens,#cover,#msg{
+ position:absolute;
+ z-index:3;
+}
+header,footer,nav,.row{
+ display:flex;
+ gap:7px;
+ align-items:center;
+}
+header{
+ top:16px;
+ left:16px;
+ right:16px;
+ pointer-events:none;
+}
+header button{pointer-events:auto}
+
+#zone,#score,#tip{
+ padding:10px 16px;
+ background:#fff9e8ee;
+ border-radius:22px;
+ box-shadow:0 3px 10px #15374c20;
+ font-weight:650;
+}
+#zone{
+ padding-left:42px;
+ margin-left:-42px;
+}
+#avatar{
+ width:80px;
+ height:80px;
+ border-radius:50%;
+ background:#aad6ce;
+ position:relative;
+ border:3px solid #fff7dc;
+}
+#score{
+ margin-right:auto;
+ font-size:13px;
+}
+#score:empty,#zone:empty,nav:empty,
+#msg:empty,[hidden]{
+ display:none!important;
+}
+#lens{
+ right:16px;
+ top:21%;
+ display:grid;
+ gap:7px;
+}
+footer{
+ bottom:16px;
+ left:16px;
+ right:16px;
+}
+#tip{
+ margin-right:auto;
+ font-size:13px;
+}
+nav{
+ bottom:76px;
+ left:16px;
+ max-width:calc(100% - 32px);
+ overflow:auto;
+ padding-bottom:5px;
+ white-space:nowrap;
+ scrollbar-width:thin;
+}
+nav button{
+ font-size:13px;
+}
+#cover{
+ left:5%;
+ top:6%;
+ color:white;
+ text-shadow:0 3px 14px #124263;
+}
+#cover small{
+ letter-spacing:.28em;
+}
+h1{
+ font-family:serif;
+ font-size:clamp(30px,4.9vw,74px);
+ letter-spacing:.09em;
+ line-height:1.2;
+ margin:8px 0 18px;
+}
+#start{
+ font-size:17px;
+ padding:14px 33px;
+}
+#msg{
+ top:15%;
+ left:50%;
+ transform:translateX(-50%);
+ text-align:center;
+ background:#153d4deb;
+ color:white;
+ padding:9px 18px;
+ border-radius:22px;
+ pointer-events:none;
+}
+.tag{
+ position:absolute;
+ transform:translate(-50%,-100%);
+ padding:5px 11px;
+ font-size:13px;
+ white-space:nowrap;
+}
+dialog{
+ width:min(460px,93vw);
+ max-height:91dvh;
+ border:0;
+ border-radius:25px;
+ padding:23px;
+ background:#fff9e9;
+ color:#23404a;
+ box-shadow:0 18px 65px #15374655;
+}
+dialog::backdrop{
+ background:#12384475;
+ backdrop-filter:blur(4px);
+}
+#portrait{
+ width:106px;
+ height:106px;
+ border-radius:50%;
+ background:#c6e6dc;
+}
+h2{
+ font-size:23px;
+ margin:0;
+}
+p{
+ white-space:pre-line;
+ line-height:1.65;
+ margin:13px 0;
+}
+#answers{
+ display:grid;
+ gap:9px;
+}
+#answers button{
+ text-align:left;
+ border-radius:13px;
+ min-height:44px;
+}
+#hint:not(:empty){
+ background:#dceece;
+ padding:12px;
+ border-radius:12px;
+}
+.row span{flex:1}
+#feedback{font-weight:700}
+
+/* 換裝介面 */
+
+#closet{
+ width:min(720px,95vw);
+ padding:20px;
+}
+#room{
+ display:grid;
+ grid-template-columns:43% 1fr;
+ gap:20px;
+ margin-top:15px;
+}
+#stage{
+ border-radius:20px;
+ background:radial-gradient(
+  ellipse at 50% 88%,
+  #89bbae 0%,
+  #c6e6dc 27%,
+  #f6eaca 100%
+ );
+ text-align:center;
+ align-self:start;
+ position:sticky;
+ top:0;
+}
+#model{
+ width:100%;
+ height:auto;
+ display:block;
+ touch-action:none;
+ cursor:grab;
+}
+#turn{
+ width:82%;
+ accent-color:#22605b;
+ margin-bottom:12px;
+}
+#closet label{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:6px;
+ font-weight:600;
+}
+#closet select{
+ background:#fffdf3;
+ border:1px solid #c7ccb4;
+ color:#174653;
+ padding:8px;
+ border-radius:10px;
+ font:inherit;
+}
+#closet input[type=color]{
+ width:46px;
+ height:34px;
+ background:none;
+ border:0;
+ cursor:pointer;
+}
+#closet input[type=checkbox]{
+ width:19px;
+ height:19px;
+ accent-color:#33876c;
+}
+#fields{
+ display:grid;
+ gap:10px;
+}
+#colors{
+ display:grid;
+ gap:7px 15px;
+ grid-template-columns:1fr 1fr;
+}
+#presets,#saveRow{
+ display:flex;
+ gap:6px;
+ flex-wrap:wrap;
+}
+#closet button{
+ font-size:14px;
+ padding:9px 12px;
+}
+#saveRow{
+ justify-content:end;
+ margin-top:14px;
+}
+#closet .subtitle{
+ color:#628083;
+ margin:4px 0;
+ font-size:13px;
+}
+
+@media(max-width:760px),(max-height:510px){
+ header,footer,nav{
+  gap:4px;
+  left:6px;
+  right:6px;
+  font-size:12px;
+ }
+ #cover{
+  top:auto;
+  bottom:4%;
+  left:5%;
+ }
+ #cover small{display:none}
+ h1{margin:0 0 6px}
+ header{top:6px}
+ footer{
+  bottom:6px;
+  flex-wrap:wrap;
+ }
+ #tip{
+  flex-basis:100%;
+  font-size:11px;
+  padding:5px 9px;
+ }
+ nav{
+  bottom:85px;
+  max-width:98%;
+ }
+ button,nav button,.tag{
+  font-size:12px;
+  padding:7px 9px;
+ }
+ #avatar{
+  width:51px;
+  height:51px;
+ }
+ #score{
+  font-size:10px;
+  max-width:126px;
+  padding:5px 8px;
+ }
+ #zone{
+  padding:5px 7px 5px 31px;
+  margin-left:-30px;
+ }
+ #lens{
+  right:6px;
+  gap:4px;
+ }
+ #msg{
+  font-size:12px;
+  width:max-content;
+  max-width:80%;
+ }
+ #portrait{
+  width:78px;
+  height:78px;
+ }
+ #answers button{
+  font-size:14px;
+ }
+}
+@media(max-width:590px){
+ #room{
+  grid-template-columns:1fr;
+  gap:10px;
+ }
+ #stage{position:static}
+ #model{
+  width:auto;
+  max-width:100%;
+  height:32dvh;
+  margin:auto;
+ }
+ #closet{
+  font-size:13px;
+  padding:15px;
+ }
+ #fields{gap:5px}
+ #closet button{
+  font-size:12px;
+  padding:7px 10px;
+ }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<div id="view">
+ <canvas id="game"></canvas>
+ <div id="tags"></div>
+</div>
+
+<header hidden>
+ <canvas id="avatar" width="384" height="384"></canvas>
+ <span id="zone">地球守護者</span>
+ <span id="score"></span>
+ <button id="sound">音效 開</button>
+ <button id="reset">重玩</button>
+</header>
+
+<section id="cover">
+ <small>EARTH GUARDIANS</small>
+ <h1>潮汐群島</h1>
+ <button id="start" class="gold" disabled>準備中…</button>
+</section>
+
+<div id="lens" hidden>
+ <button id="dress" class="gold">衣櫃 C</button>
+ <button id="plus">＋</button>
+ <button id="minus">－</button>
+ <button id="wide">全景</button>
+ <button id="closeup">特寫</button>
+ <button id="home">回正</button>
+</div>
+
+<div id="msg"></div>
+<nav id="tasks"></nav>
+
+<footer id="bar" hidden>
+ <span id="tip"></span>
+ <button id="walk" class="gold">走 Z</button>
+ <button id="run">跑 X</button>
+ <button id="go" class="gold">互動 E</button>
+</footer>
+
+<dialog id="box">
+ <div class="row">
+  <canvas id="portrait" width="384" height="384"></canvas>
+  <h2 id="title"></h2>
+ </div>
+ <p id="story"></p>
+ <div id="answers"></div>
+ <p id="hint"></p>
+ <p id="feedback"></p>
+</dialog>
+
+<dialog id="closet">
+ <h2>旅人的衣櫃</h2>
+ <p class="subtitle">搭配專屬造型，拖曳人物可以旋轉預覽。</p>
+
+ <div id="room">
+
+  <div id="stage">
+   <canvas id="model" width="480" height="600"></canvas>
+
+   <input
+    id="turn"
+    type="range"
+    min="-180"
+    max="180"
+    value="10"
+    aria-label="旋轉人物"
+   >
+  </div>
+
+  <div id="fields">
+
+   <div id="presets"></div>
+
+   <label>
+    服裝
+    <select id="cut">
+     <option>探險短外套</option>
+     <option>水手裙裝</option>
+     <option>森林披肩</option>
+    </select>
+   </label>
+
+   <label>
+    頭飾
+    <select id="hat">
+     <option>髮夾</option>
+     <option>貝雷帽</option>
+     <option>蝴蝶結</option>
+    </select>
+   </label>
+
+   <div id="colors"></div>
+
+   <label>
+    旅用背包
+    <input id="pack" type="checkbox">
+   </label>
+
+   <div id="saveRow">
+    <button id="cancel">取消</button>
+    <button id="save" class="gold">儲存穿搭</button>
+   </div>
+
+  </div>
+ </div>
+</dialog>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<script>
+"use strict";
+
+// =======================================
+// 01. 遊戲初始化
+// =======================================
+
+const $=s=>document.getElementById(s);
+const canvas=$("game");
+const box=$("box");
+const wardrobe=$("closet");
+
+function fail(s){
+ $("msg").textContent=s;
+ $("start").textContent="無法啟動";
+ throw Error(s);
+}
+
+if(!window.THREE){
+ fail("請確認網路能連上 jsDelivr。");
+}
+
+const T=THREE;
+const V=T.Vector3;
+const {sin,cos,PI,hypot}=Math;
+const clamp=T.MathUtils.clamp;
+
+const mix=(a,b,t)=>a+(b-a)*t;
+
+const damp=(a,b,k,dt)=>
+ mix(a,b,1-Math.exp(-k*dt));
+
+const world=new T.Scene();
+
+const cam=new T.PerspectiveCamera(
+ 46,1,.045,480
+);
+
+let renderer;
+
+try{
+ renderer=new T.WebGLRenderer({
+  canvas,
+  antialias:true,
+  powerPreference:"high-performance"
+ });
+}catch{
+ fail("請啟用 WebGL 與硬體加速。");
+}
+
+function resize(){
+ const w=canvas.clientWidth||1;
+ const h=canvas.clientHeight||1;
+
+ renderer.setPixelRatio(
+  Math.min(devicePixelRatio,innerWidth<800?1.4:1.8)
+ );
+
+ renderer.setSize(w,h,false);
+
+ cam.aspect=w/h;
+ cam.updateProjectionMatrix();
+}
+
+new ResizeObserver(resize).observe(canvas);
+resize();
+
+world.background=new T.Color(0x91d6e9);
+world.fog=new T.FogExp2(0xbce2ec,.015);
+
+world.add(
+ new T.HemisphereLight(
+  0xfff9f1,
+  0xb2b7df,
+  2.05
+ )
+);
+
+const sun=new T.DirectionalLight(
+ 0xffedda,
+ 1.85
+);
+
+world.add(sun,sun.target);
+
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=T.PCFSoftShadowMap;
+
+sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+
+Object.assign(sun.shadow.camera,{
+ left:-19,right:19,
+ top:19,bottom:-19,
+ near:1,far:95
+});
+
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.normalBias=.022;
+sun.shadow.bias=-.00024;
+
+let seed=371;
+
+const rand=()=>{
+ seed=seed*16807%2147483647;
+ return seed/2147483647;
+};
+
+// =======================================
+// 02. 共用建模工具
+// =======================================
+
+function add(p,m,x=0,y=0,z=0){
+ p.add(m);
+ m.position.set(x,y,z);
+ return m;
+}
+
+const G=(p,...a)=>
+ add(p,new T.Group(),...a);
+
+const shapes=[
+ new T.BoxGeometry(),
+ new T.SphereGeometry(1,18,14),
+ new T.CylinderGeometry(1,1,1,12),
+ new T.DodecahedronGeometry(),
+ new T.ConeGeometry(1,1,9)
+];
+
+const mats=new Map();
+
+function M(p,k,c,x,y,z,w=1,h=1,d=1){
+ if(!mats.has(c)){
+  mats.set(
+   c,
+   new T.MeshLambertMaterial({color:c})
+  );
+ }
+
+ const m=add(
+  p,
+  new T.Mesh(
+   typeof k==="number"?shapes[k]:k,
+   mats.get(c)
+  ),
+  x,y,z
+ );
+
+ m.scale.set(w,h,d);
+ m.castShadow=m.receiveShadow=true;
+
+ return m;
+}
+
+const B=(p,...a)=>M(p,0,...a);
+const S=(p,...a)=>M(p,1,...a);
+const R=(p,...a)=>M(p,3,...a);
+
+const C=(p,c,x,y,z,r,h)=>
+ M(p,2,c,x,y,z,r,h,r);
+
+const navy=0x243650;
+const white=0xfff6e0;
+const red=0xd84945;
+const gold=0xfabd4a;
+const wood=0x885337;
+const green=0x33896c;
+const blue=0x377fa9;
+
+function batch(p){
+ p.updateMatrixWorld(true);
+
+ const bins=shapes.map(()=>[]);
+
+ p.traverse(m=>{
+  if(!m.isMesh)return;
+
+  const k=shapes.indexOf(m.geometry);
+
+  if(k>=0)bins[k].push(m);
+ });
+
+ p.clear();
+
+ bins.forEach((list,i)=>{
+  if(!list.length)return;
+
+  const b=new T.InstancedMesh(
+   shapes[i],
+   new T.MeshLambertMaterial(),
+   list.length
+  );
+
+  list.forEach((m,j)=>{
+   b.setMatrixAt(j,m.matrixWorld);
+   b.setColorAt(j,m.material.color);
+  });
+
+  b.castShadow=b.receiveShadow=true;
+  p.add(b);
+ });
+}
+
+function cloth(p,c,x,y,z,top,bottom,h,depth=1){
+ return M(
+  p,
+  new T.CylinderGeometry(
+   top,bottom,h,24
+  ),
+  c,x,y,z,1,1,depth
+ );
+}
+
+function lock(p,c,a,b,d,r){
+ const curve=new T.QuadraticBezierCurve3(
+  new V(...a),
+  new V(...b),
+  new V(...d)
+ );
+
+ const g=new T.TubeGeometry(
+  curve,10,r,10,false
+ );
+
+ const v=g.attributes.position;
+
+ for(let i=0;i<v.count;i++){
+  const t=Math.floor(i/11)/10;
+  const o=curve.getPointAt(t);
+
+  const q=new V()
+   .fromBufferAttribute(v,i)
+   .lerp(o,t*t*.98);
+
+  v.setXYZ(i,q.x,q.y,q.z);
+ }
+
+ g.computeVertexNormals();
+
+ return M(p,g,c,0,0,0);
+}
+
+// =======================================
+// 03. 穿搭預設與儲存資料
+// =======================================
+
+const saveKey="tidalStyle1";
+
+const sets=[
+ [
+  "原色",0,0,
+  "#d2c8e5",
+  "#476aad",
+  "#d84945",
+  "#243650",
+  "#885337",
+  "#885337",
+  true
+ ],
+ [
+  "櫻花",1,2,
+  "#6e4354",
+  "#cb607c",
+  "#9f3859",
+  "#743d60",
+  "#593741",
+  "#ba744b",
+  false
+ ],
+ [
+  "海風",1,1,
+  "#e3d7bf",
+  "#337fa8",
+  "#f6af39",
+  "#244a72",
+  "#503e4c",
+  "#a45743",
+  true
+ ],
+ [
+  "森旅",2,1,
+  "#51382d",
+  "#3d8369",
+  "#efa53d",
+  "#285455",
+  "#724334",
+  "#904f30",
+  true
+ ]
+];
+
+const colorNames=[
+ "髮色",
+ "上衣",
+ "圍巾",
+ "下身",
+ "靴子",
+ "背包"
+];
+
+let look=sets[0].slice();
+
+try{
+ const v=JSON.parse(
+  localStorage.getItem(saveKey)
+ );
+
+ if(
+  Array.isArray(v)&&
+  v.length===10&&
+  [1,2].every(i=>[0,1,2].includes(v[i]))&&
+  v.slice(3,9).every(
+   s=>/^#[0-9a-f]{6}$/i.test(s)
+  )&&
+  typeof v[9]==="boolean"
+ ){
+  look=v;
+ }
+}catch{}
+
+let saved=look.slice();
+let styleVersion=0;
+
+// =======================================
+// 04. 動態表情
+// =======================================
+
+const faces=[];
+
+const hairColors=[
+ 0xd2c8e5,
+ 0x694036,
+ 0x20637b,
+ 0xb45d42
+];
+
+let mood="idle";
+let until=0;
+
+function feel(emotion,seconds=2){
+ mood=emotion;
+ until=performance.now()+seconds*1000;
+}
+
+function face(p,k){
+ const c=document.createElement("canvas");
+ c.width=c.height=512;
+
+ const g=c.getContext("2d");
+ const tex=new T.CanvasTexture(c);
+
+ tex.colorSpace=T.SRGBColorSpace;
+ tex.generateMipmaps=false;
+ tex.minFilter=T.LinearFilter;
+
+ const h=new T.SphereGeometry(1,48,36);
+
+ const v=h.attributes.position;
+ const u=h.attributes.uv;
+
+ for(let i=0;i<v.count;i++){
+  const y=v.getY(i);
+
+  const x=v.getX(i)*(
+   1+.33*Math.min(0,y)
+  );
+
+  v.setX(i,x);
+
+  u.setXY(
+   i,
+   v.getZ(i)>0?(x+1)/2:0,
+   (y+1)/2
+  );
+ }
+
+ h.computeVertexNormals();
+
+ const head=add(
+  p,
+  new T.Mesh(
+   h,
+   new T.MeshBasicMaterial({map:tex})
+  ),
+  0,0,.022
+ );
+
+ head.scale.set(.222,.252,.213);
+
+ const dark="#342440";
+
+ function oval(x,y,w,h,c){
+  g.fillStyle=c;
+  g.beginPath();
+  g.ellipse(x,y,w,h,0,0,2*PI);
+  g.fill();
+ }
+
+ function curve(x,y,a,b,u,v,w,c){
+  g.strokeStyle=c;
+  g.lineWidth=w;
+  g.lineCap="round";
+  g.beginPath();
+  g.moveTo(x,y);
+  g.quadraticCurveTo(a,b,u,v);
+  g.stroke();
+ }
+
+ function grad(a,b,c,d){
+  const r=g.createLinearGradient(0,a,0,b);
+  r.addColorStop(0,c);
+  r.addColorStop(1,d);
+  return r;
+ }
+
+ let last="";
+
+ faces[k]=(t,exp)=>{
+  const blink=(t+1+1.37*k)%3.7;
+  const shut=blink<.14;
+
+  const lookX=Math.round(
+   4*sin(t*1.4+k)
+  );
+
+  const key=[
+   exp,shut,lookX,styleVersion
+  ].join("/");
+
+  if(last===key)return;
+  last=key;
+
+  const joy=exp==="joy";
+  const sad=exp==="sad";
+  const wow=exp==="wow";
+  const think=exp==="think";
+
+  g.fillStyle=grad(
+   150,400,
+   "#efb698","#ffe2ca"
+  );
+
+  g.fillRect(0,0,512,512);
+
+  for(const j of [-1,1]){
+   g.save();
+
+   g.translate(256,0);
+   g.scale(j,1);
+
+   const pink=g.createRadialGradient(
+    133,341,1,
+    133,341,52
+   );
+
+   pink.addColorStop(
+    0,joy?"#fc858c":"#ffaba4"
+   );
+
+   pink.addColorStop(1,"#ffad9a00");
+
+   oval(133,341,53,29,pink);
+
+   const y=wow
+    ?171
+    :think&&j===1?176:204;
+
+   curve(
+    52,y-(sad?25:0),
+    91,y-26,
+    136,y-4,
+    7,"#815569"
+   );
+
+   if(shut||joy){
+    curve(
+     47,295,
+     95,joy?231:316,
+     147,284,
+     11,dark
+    );
+
+   }else{
+    g.translate(0,279);
+
+    g.scale(
+     1,wow?1.14:sad?.83:1
+    );
+
+    oval(95,3,51,57,"#fff9ef");
+
+    const x=92+j*lookX;
+
+    oval(x,3,36,54,dark);
+
+    oval(
+     x,4,32,49,
+     grad(
+      -38,49,dark,
+      [
+       "#6edcff",
+       "#ffd27a",
+       "#4ce4d4",
+       "#a3df70"
+      ][k]
+     )
+    );
+
+    oval(x,-4,15,33,"#242040");
+    oval(x-11*j,-26,10,15,"white");
+    oval(x+15*j,25,5,7,"#fffdea");
+
+    curve(44,-21,78,-85,147,-35,12,dark);
+    curve(135,-40,149,-38,162,-55,7,dark);
+    curve(140,-33,154,-27,164,-36,5,dark);
+   }
+
+   g.restore();
+  }
+
+  curve(
+   255,334,251,338,
+   258,339,4,"#d48a7c"
+  );
+
+  if(joy||wow){
+   oval(
+    256,388,
+    joy?32:16,
+    joy?24:19,
+    "#853d53"
+   );
+
+   oval(
+    256,397,
+    joy?23:10,
+    9,"#fa898f"
+   );
+  }else{
+   curve(
+    225,384,
+    256,sad?363:think?382:403,
+    287,381,
+    5,"#9b5357"
+   );
+  }
+
+  tex.needsUpdate=true;
+
+  if(k===0){
+   portrait($("avatar"),c,exp);
+   portrait($("portrait"),c,exp);
+  }
+ };
+}
+
+// =======================================
+// 05. 換裝連動頭像
+// =======================================
+
+function portrait(canvas,skin,exp){
+ const g=canvas.getContext("2d");
+
+ g.setTransform(.75,0,0,.75,0,0);
+
+ function fill(path,c){
+  g.fillStyle=c;
+  g.fill(new Path2D(path));
+ }
+
+ function gradient(a,b){
+  const q=g.createLinearGradient(
+   70,60,315,471
+  );
+
+  q.addColorStop(0,a);
+  q.addColorStop(1,b);
+
+  return q;
+ }
+
+ const tone=(c,d)=>
+  "#"+new T.Color(c)
+   .offsetHSL(0,0,d)
+   .getHexString();
+
+ g.fillStyle=gradient(
+  "#fff6c8",
+  exp==="joy"
+   ?"#f5a189"
+   :exp==="sad"
+   ?"#7885bb"
+   :"#71c5bd"
+ );
+
+ g.fillRect(0,0,512,512);
+
+ g.save();
+ g.translate(256,275);
+
+ g.rotate(
+  exp==="think"
+   ?-.12
+   :exp==="joy"?.07:0
+ );
+
+ g.translate(-256,-275);
+
+ const hair=gradient(
+  tone(look[3],.16),
+  tone(look[3],-.19)
+ );
+
+ fill(
+  "M106 363 Q23 162 115 85 Q230 -28 385 65 Q505 154 429 324 L466 436 Q285 511 42 424Z",
+  tone(look[3],-.26)
+ );
+
+ fill(
+  "M36 550 Q66 412 210 397 L311 397 Q454 421 479 550Z",
+  look[4]
+ );
+
+ fill(
+  "M190 367 L322 367 L320 449 L251 487 L187 434Z",
+  "#f6b99e"
+ );
+
+ fill(
+  "M101 444 L172 403 L254 481 L338 405 L406 449 L335 534 L164 534Z",
+  "#fff8eb"
+ );
+
+ fill(
+  "M155 411 Q262 446 347 401 L338 449 L257 493 L169 449Z",
+  look[5]
+ );
+
+ g.save();
+
+ g.clip(new Path2D(
+  "M91 193 Q97 61 256 62 Q437 54 426 220 Q425 380 260 416 Q96 379 91 193"
+ ));
+
+ g.drawImage(skin,88,66,340,350);
+
+ g.restore();
+
+ fill(
+  "M69 427 Q82 317 58 242 Q36 6 272 20 Q496 31 447 273 L474 410 Q393 371 387 162 L398 211 Q284 166 248 83 Q272 151 316 193 Q215 176 182 128 Q170 182 123 216 Q144 378 69 427",
+  hair
+ );
+
+ fill(
+  "M94 161 Q158 44 299 58 Q166 12 94 161",
+  "#fffaff88"
+ );
+
+ fill(
+  "M337 65 Q423 103 423 204 Q390 113 337 65",
+  "#f8f0ff66"
+ );
+
+ fill(
+  "M111 163 L135 184 L108 212 L84 184Z",
+  "#f6b849"
+ );
+
+ fill(
+  "M110 173 L120 184 L108 196 L98 184Z",
+  "#fff9db"
+ );
+
+ if(look[1]===2){
+  fill(
+   "M89 454 L172 410 L257 504 L342 410 L440 454 L491 543 L27 543Z",
+   look[6]
+  );
+ }
+
+ if(look[2]===1){
+  fill(
+   "M54 182 Q-14 22 258 -11 Q460 -20 461 119 Q260 56 54 182Z",
+   look[6]
+  );
+ }
+
+ if(look[2]===2){
+  fill(
+   "M132 117 Q14 5 42 144 L133 137 Q241 169 208 57Z",
+   look[5]
+  );
+ }
+
+ g.restore();
+}
+
+// =======================================
+// 06. 角色模型
+// =======================================
+
+function actor(k){
+ const p=G(world);
+
+ const hip=G(p,0,1,0);
+ const body=G(hip);
+ const head=G(body,0,.819,0);
+
+ const legs=[];
+ const arms=[];
+
+ const hair=hairColors[k];
+
+ const coat=[
+  0x476aad,
+  0x42835c,
+  0x3c78ae,
+  0xe9a23c
+ ][k];
+
+ const accent=[
+  red,gold,0x77e2da,navy
+ ][k];
+
+ const skin=0xffd6b1;
+
+ face(head,k);
+
+ S(
+  head,hair,
+  0,.06,-.041,
+  .244,.24,.222
+ );
+
+ S(
+  head,hair,
+  0,-.042,-.102,
+  .224,.211,.166
+ );
+
+ for(let j=-3;j<=3;j++){
+  const x=j*.048;
+  const s=j< -1?-.048:.065;
+
+  lock(
+   head,hair,
+   [x,.203,.042],
+   [x-.041,.197,.224-Math.abs(x)*.36],
+   [
+    x+s,
+    .035+Math.abs(j)*.012,
+    .24-(x+s)**2*1.85
+   ],
+   .065
+  );
+ }
+
+ const tail=G(head,0,.162,-.213);
+
+ if(k){
+  S(
+   tail,accent,
+   0,0,0,
+   .084,.082,.087
+  );
+ }
+
+ if(k!==1&&k!==0){
+  for(let j=-1;j<=1;j++){
+   lock(
+    tail,hair,
+    [0,.015,-.04],
+    [j*.09,.16,-.27],
+    [
+     j*.08,
+     k===2?-.55:-.37,
+     -.39+j*.07
+    ],
+    .103
+   );
+  }
+ }
+
+ if(k===1){
+  C(head,0xe9b868,0,.195,0,.34,.045);
+ }
+
+ if(k===3){
+  S(head,navy,0,.232,0,.275,.126,.247);
+ }
+
+ for(const j of [-1,1]){
+
+  if(k===0){
+   for(let n=0;n<4;n++){
+    lock(
+     head,hair,
+     [j*.135,.128,-.042*n],
+     [j*(.28+n*.018),-.265,-.055*n],
+     [
+      j*(.165+.057*n),
+      -.472+.046*n,
+      -.04*n
+     ],
+     .107
+    );
+   }
+
+   lock(
+    head,0xe4daef,
+    [j*.173,.16,.045],
+    [j*.25,-.008,.115],
+    [j*.21,-.234,.087],
+    .042
+   );
+
+   lock(
+    head,hair,
+    [.11*j,.165,-.084],
+    [.16*j,-.125,-.303],
+    [.07*j,-.38,-.24],
+    .119
+   );
+  }
+
+  S(
+   head,skin,
+   j*.207,-.04,.017,
+   .034,.056,.032
+  );
+
+  lock(
+   head,hair,
+   [j*.17,.15,.068],
+   [j*.244,.04,.134],
+   [j*.177,k===1?-.095:-.257,.113],
+   .056
+  );
+
+  S(
+   head,gold,
+   j*.215,-.103,.04,
+   .014,.026,.014
+  );
+
+  S(
+   head,gold,
+   j*.192,.124,.152,
+   .033,.06,.034
+  ).rotation.z=j*.67;
+
+  const leg=G(hip,j*.102,0,0);
+  const knee=G(leg,0,-.46,0);
+  const foot=G(knee,0,-.46,0);
+
+  legs.push({leg,knee,foot});
+
+  cloth(leg,skin,0,-.256,0,.094,.068,.41);
+  cloth(leg,navy,0,-.133,0,.108,.121,.27);
+  cloth(leg,0x465477,0,-.256,0,.123,.122,.039);
+
+  S(knee,skin,0,0,0,.068,.079,.069);
+
+  cloth(knee,skin,0,-.103,0,.065,.069,.2);
+  cloth(knee,wood,0,-.307,0,.087,.069,.32);
+
+  C(knee,0xffd584,0,-.16,0,.099,.067);
+  C(knee,0xb47743,0,-.369,0,.081,.052);
+
+  S(foot,wood,0,-.035,.047,.087,.09,.154);
+  S(foot,navy,0,-.09,.047,.09,.038,.159);
+
+  const arm=G(body,j*.208,.476,0);
+  const elbow=G(arm,0,-.285,0);
+
+  arms.push({arm,elbow});
+
+  S(arm,coat,0,-.036,0,.089,.108,.096);
+
+  cloth(arm,coat,0,-.16,0,.081,.119,.273);
+
+  C(arm,white,0,-.278,0,.122,.048);
+
+  cloth(elbow,skin,0,-.137,0,.059,.041,.282);
+
+  C(elbow,wood,0,-.224,0,.054,.074);
+
+  S(elbow,skin,0,-.308,.012,.051,.078,.054);
+
+  B(
+   body,white,
+   j*.078,.437,.136,
+   .054,.298,.024
+  ).rotation.z=-j*.54;
+ }
+
+ C(body,skin,0,.573,0,.084,.179);
+
+ cloth(body,coat,0,.362,0,.211,.151,.365,.72);
+ cloth(body,coat,0,.094,0,.15,.256,.237,.76);
+
+ cloth(body,white,0,-.014,0,.25,.258,.029,.77);
+ cloth(body,navy,0,.211,0,.176,.178,.131,.82);
+ cloth(body,gold,0,.21,0,.18,.18,.034,.84);
+
+ S(body,gold,0,.21,.155,.048,.049,.026);
+
+ S(body,accent,0,.561,0,.189,.068,.169);
+
+ const scarf=G(body,.092,.568,-.116);
+
+ lock(
+  scarf,accent,
+  [0,0,0],
+  [.045,-.124,-.22],
+  [.2,-.38,-.39],
+  .055
+ );
+
+ B(body,wood,0,.355,-.154,.27,.285,.145);
+ B(body,0xbe8051,0,.406,-.235,.29,.143,.04);
+ B(body,gold,0,.348,-.266,.045,.064,.019);
+
+ return {
+  p,hip,body,head,
+  tail,scarf,legs,arms
+ };
+}
+
+const hero=actor(0);
+
+const friends=[
+ actor(1),
+ actor(2),
+ actor(3)
+];
+
+const P=hero.p.position;
+
+// =======================================
+// 07. 3D 換裝系統
+// =======================================
+
+const dye=colorNames.map(
+ ()=>new T.MeshLambertMaterial()
+);
+
+const packGroup=G(hero.body);
+const skirt=G(hero.hip);
+const cape=G(hero.body);
+const cap=G(hero.head);
+const bow=G(hero.head);
+
+// 主角背包獨立分組
+for(const m of [...hero.body.children]){
+ if(
+  m.geometry===shapes[0]&&
+  m.position.z<0
+ ){
+  packGroup.add(m);
+ }
+}
+
+// 獨立服裝材質，避免修改到其他角色
+hero.p.traverse(m=>{
+ if(!m.isMesh)return;
+
+ const index=
+  m.parent===packGroup&&
+  m.material!==mats.get(gold)
+   ?5
+   :[
+    hairColors[0],
+    0x476aad,
+    red,
+    navy,
+    wood
+   ].findIndex(
+    c=>m.material===mats.get(c)
+   );
+
+ if(index>=0){
+  m.material=dye[index];
+ }
+
+ if(m.material===mats.get(0xe4daef)){
+  m.material=dye[0];
+ }
+});
+
+function fabric(m,n){
+ m.material=dye[n];
+ return m;
+}
+
+// 水手裙裝
+fabric(
+ cloth(
+  skirt,white,
+  0,-.065,0,
+  .205,.334,.39,.92
+ ),
+ 3
+);
+
+cloth(
+ skirt,white,
+ 0,-.213,0,
+ .314,.324,.025,.94
+);
+
+// 森林披肩
+fabric(
+ cloth(
+  cape,white,
+  0,.433,0,
+  .17,.396,.286,.72
+ ),
+ 3
+);
+
+cloth(
+ cape,gold,
+ 0,.299,0,
+ .388,.4,.023,.73
+);
+
+// 貝雷帽
+fabric(
+ S(
+  cap,white,
+  0,.26,-.015,
+  .295,.115,.265
+ ),
+ 3
+).rotation.z=.15;
+
+S(cap,gold,0,.37,0,.028,.024,.028);
+S(cap,gold,-.16,.264,.198,.035,.036,.018);
+
+// 蝴蝶結
+for(const j of [-1,1]){
+ fabric(
+  S(
+   bow,white,
+   -.17+j*.074,.236,.14,
+   .096,.079,.035
+  ),
+  2
+ ).rotation.z=j*.43;
+}
+
+S(
+ bow,gold,
+ -.17,.236,.173,
+ .042,.042,.026
+);
+
+// 更衣室獨立場景
+const studio=new T.Scene();
+
+const lens=new T.PerspectiveCamera(
+ 32,.8,.01,15
+);
+
+studio.add(
+ new T.HemisphereLight(
+  0xfff7ed,
+  0xd5d5ff,
+  2.1
+ )
+);
+
+const lamp=new T.DirectionalLight(
+ 0xfff3df,
+ 1.7
+);
+
+lamp.position.set(-3,5,4);
+studio.add(lamp);
+
+lens.position.set(0,1.32,4.65);
+lens.lookAt(0,1.12,0);
+
+let mirror;
+let copy;
+
+function applyStyle(){
+ dye.forEach((m,i)=>{
+  m.color.set(look[i+3]);
+ });
+
+ skirt.visible=look[1]===1;
+ cape.visible=look[1]===2;
+
+ cap.visible=look[2]===1;
+ bow.visible=look[2]===2;
+
+ packGroup.visible=look[9];
+
+ packGroup.position.z=
+  cape.visible?-.082:0;
+
+ styleVersion++;
+
+ if(wardrobe.open){
+  if(copy)studio.remove(copy);
+
+  copy=hero.p.clone();
+
+  copy.position.set(0,0,0);
+  copy.rotation.set(0,0,0);
+  copy.visible=true;
+
+  studio.add(copy);
+ }
+}
+
+function showStyle(){
+ $("cut").selectedIndex=look[1];
+ $("hat").selectedIndex=look[2];
+ $("pack").checked=look[9];
+
+ colorNames.forEach((_,i)=>{
+  $("c"+i).value=look[3+i];
+ });
+
+ applyStyle();
+}
+
+sets.forEach(v=>{
+ button(
+  v[0],
+  ()=>{
+   look=v.slice();
+   showStyle();
+  },
+  false,
+  $("presets")
+ );
+});
+
+colorNames.forEach((name,i)=>{
+ const lab=document.createElement("label");
+ const u=document.createElement("input");
+
+ lab.textContent=name;
+
+ u.type="color";
+ u.id="c"+i;
+
+ u.oninput=()=>{
+  look[i+3]=u.value;
+  applyStyle();
+ };
+
+ lab.append(u);
+ $("colors").append(lab);
+});
+
+$("cut").onchange=()=>{
+ look[1]=$("cut").selectedIndex;
+ applyStyle();
+};
+
+$("hat").onchange=()=>{
+ look[2]=$("hat").selectedIndex;
+ applyStyle();
+};
+
+$("pack").onchange=()=>{
+ look[9]=$("pack").checked;
+ applyStyle();
+};
+
+$("dress").onclick=()=>{
+ if(!active())return;
+
+ keys.clear();
+ touch.clear();
+
+ dest=null;
+ route=[];
+
+ speed=amount=0;
+
+ pose(hero,0);
+
+ $("turn").value=10;
+
+ if(!mirror){
+  try{
+   mirror=new T.WebGLRenderer({
+    canvas:$("model"),
+    alpha:true,
+    antialias:true
+   });
+  }catch{
+   say("目前裝置無法開啟換裝預覽。");
+   return;
+  }
+ }
+
+ wardrobe.showModal();
+
+ showStyle();
+};
+
+$("cancel").onclick=()=>{
+ wardrobe.close();
+
+ look=saved.slice();
+
+ applyStyle();
+};
+
+wardrobe.oncancel=e=>{
+ e.preventDefault();
+
+ $("cancel").click();
+};
+
+$("save").onclick=()=>{
+ saved=look.slice();
+
+ wardrobe.close();
+
+ feel("joy");
+
+ try{
+  localStorage.setItem(
+   saveKey,
+   JSON.stringify(saved)
+  );
+
+  say("已儲存穿搭！");
+  beep();
+ }catch{
+  say("本次已換裝，瀏覽器無法儲存。");
+ }
+};
+
+let dragX=0;
+
+$("model").onpointerdown=e=>{
+ e.target.setPointerCapture(e.pointerId);
+
+ dragX=e.clientX;
+};
+
+$("model").onpointermove=e=>{
+ if(!e.target.hasPointerCapture(e.pointerId)){
+  return;
+ }
+
+ $("turn").value=(
+  +$("turn").value+
+  e.clientX-dragX+540
+ )%360-180;
+
+ dragX=e.clientX;
+};
+
+applyStyle();
+
+// =======================================
+// 08. 陪伴角色 Eco
+// =======================================
+
+const eco=G(world);
+
+S(eco,0xa7dc6a,0,0,0,.165,.182,.16);
+
+for(const j of [-1,1]){
+ S(
+  eco,navy,
+  j*.064,0,.146,
+  .016,.033,.015
+ );
+
+ S(
+  eco,green,
+  j*.068,.207,0,
+  .045,.115,.053
+ ).rotation.z=-j*.83;
+
+ S(
+  eco,white,
+  j*.168,.036,0,
+  .087,.047,.057
+ );
+}
+
+// =======================================
+// 09. 自然骨架動畫
+// =======================================
+
+function pose(a,t,cycle=0,amount=0,run=0){
+ const s=cycle*PI*2;
+ const w=amount;
+
+ const lean=w*(.052+.18*run);
+ const bob=sin(s*2-1.4)*w;
+
+ const hip=
+  1.048
+  -w*(.053+.05*run)
+  +bob*(.022+.034*run);
+
+ a.hip.position.set(
+  .028*w*cos(s),hip,0
+ );
+
+ a.body.rotation.set(
+  lean+.009*sin(2*t),
+  sin(s)*w*.125,
+  .018*w*cos(s)
+ );
+
+ a.head.rotation.set(
+  -lean*.74+.016*sin(2*t),
+  .068*sin(1.6*t)-sin(s)*w*.08,
+  0
+ );
+
+ a.tail.rotation.x=
+  .06*sin(t*3)+bob*.18+w*.28;
+
+ a.scarf.rotation.x=
+  .075*sin(t*4)+w*(.44+.25*run)+bob*.12;
+
+ for(let i=0;i<2;i++){
+  const {leg,knee,foot}=a.legs[i];
+  const {arm,elbow}=a.arms[i];
+
+  const j=i?1:-1;
+
+  const f=(cycle+i*.5)%1;
+  const contact=.59-.22*run;
+
+  const u=clamp(
+   (f-contact)/(1-contact),
+   0,1
+  );
+
+  const lift=sin(PI*u);
+
+  const z=w*(.273+.113*run)*(
+   f<contact
+    ?1-2*f/contact
+    :2*u*u*(3-2*u)-1
+  );
+
+  const y=
+   hip-.128-w*lift*(.145+.218*run);
+
+  const bend=w<.001
+   ?0
+   :Math.acos(
+    clamp(hypot(y,z)/.92,0,1)
+   );
+
+  leg.rotation.x=-Math.atan2(z,y)-bend;
+
+  knee.rotation.x=2*bend;
+
+  foot.rotation.x=
+   -leg.rotation.x
+   -2*bend
+   +.25*lift*w*cos(u*PI);
+
+  arm.rotation.z=j*(.142+.055*w);
+
+  arm.rotation.x=
+   w*(.43+.32*run)*cos(2*PI*f)
+   +.11
+   +w*run*.43
+   +.028*sin(t*2+j);
+
+  elbow.rotation.x=
+   -.19-w*(.18+run*.88);
+ }
+}
+
+// =======================================
+// 10. 三座島與地形
+// =======================================
+
+const names=[
+ "櫻林島",
+ "珊瑚島",
+ "風見島"
+];
+
+const step=2*PI/3;
+
+const roots=names.map(()=>G(world));
+
+const landscapes=roots.map(p=>G(p));
+
+const lands=[];
+const mills=[];
+const trees=[];
+
+const walls=[[],[],[]];
+
+function height(i,x,z){
+ const r=hypot(x,z);
+
+ const b=clamp(
+  (11.5-r)/4,
+  0,1
+ );
+
+ return .85+b*(
+  .17*sin(x*.72+z*.3)+
+  .15*cos(z*.81)+
+  .06*sin(x*1.36)+
+  .15*i
+ )-Math.max(0,r-11.2)*(
+  .59+.084*sin(x+z)
+ );
+}
+
+function wall(i,x,z,w,d=w){
+ walls[i].push([
+  x,z,w+.36,d+.36
+ ]);
+}
+
+function solar(p,x,y,z){
+ const q=G(p,x,y,z);
+
+ q.rotation.x=.42;
+
+ B(q,white,0,0,0,3,.12,1.86);
+
+ for(let a=-2;a<=2;a++){
+  for(let b=-1;b<=1;b++){
+   B(
+    q,0x345f8a,
+    a*.584,.09,b*.58,
+    .55,.055,.54
+   );
+  }
+ }
+}
+
+// =======================================
+// 11. 櫻花樹、椰子樹、金葉樹
+// =======================================
+
+function tree(i,x,z){
+ wall(i,x,z,.24);
+
+ const p=G(roots[i]);
+ const palm=i===1;
+ const y=height(i,x,z);
+
+ C(p,wood,0,1.62,0,.166,3.45);
+
+ for(let j=0;j<9;j++){
+  const a=j*2.4;
+
+  const q=G(
+   p,0,2.24+j*.148,0
+  );
+
+  q.rotation.y=a;
+
+  if(palm){
+   S(
+    q,
+    j%2?0x4aaf63:0x287860,
+    1.04,.11,0,
+    1.42,.118,.37
+   ).rotation.z=.15-j*.058;
+
+   S(q,wood,.24,-.1,0,.2,.24,.2);
+
+  }else{
+   C(
+    q,wood,
+    .48,.04,0,
+    .089,1.6
+   ).rotation.z=-1.03;
+
+   const colors=i===0
+    ?[0xcd5979,0xf58799,0xffb6b3]
+    :[0xab6624,0xe8a836,0xf8d567];
+
+   for(let n=0;n<9;n++){
+    const r=n<3?.87:.24+rand()*.35;
+
+    R(
+     q,
+     colors[Math.floor(j/3)],
+     rand()*1.83,
+     .35+rand()*.83,
+     rand()*1.67-.8,
+     r,r*.83,r
+    );
+   }
+  }
+ }
+
+ batch(p);
+
+ p.position.set(x,y-.09,z);
+
+ p.scale.setScalar(
+  .85+rand()*.41
+ );
+
+ trees.push(p);
+}
+
+for(let i=0;i<3;i++){
+ const group=landscapes[i];
+
+ const g=new T.PlaneGeometry(
+  30,30,98,98
+ ).rotateX(-PI/2);
+
+ const v=g.attributes.position;
+ const colors=[];
+
+ for(let n=0;n<v.count;n++){
+  const x=v.getX(n);
+  const z=v.getZ(n);
+  const y=height(i,x,z);
+
+  v.setY(n,y);
+
+  const edge=hypot(x,z)+.44*sin(x+z);
+
+  const path=
+   Math.abs(x-.65*sin(z*.67))<
+   .97+rand()*.21&&z>-6;
+
+  const c=new T.Color(
+   path
+    ?0xe5bc85
+    :edge>[10.4,5.6,9.9][i]
+    ?0xf7d398
+    :[0x8ab961,0x8bc982,0xadb856][i]
+  );
+
+  c.multiplyScalar(
+   .94+.11*sin(z*.75+x*.4)+rand()*.105
+  );
+
+  colors.push(c.r,c.g,c.b);
+ }
+
+ g.setAttribute(
+  "color",
+  new T.Float32BufferAttribute(colors,3)
+ );
+
+ g.computeVertexNormals();
+
+ const land=add(
+  roots[i],
+  new T.Mesh(
+   g,
+   new T.MeshLambertMaterial({
+    vertexColors:true
+   })
+  )
+ );
+
+ land.receiveShadow=true;
+
+ lands.push(land);
+
+ for(let j=0;j<11;j++){
+  const a=(j-5)*.48+.115*i;
+  const r=9.65+rand()*1.13;
+
+  tree(i,r*sin(a),-r*cos(a));
+ }
+
+ // 草地與花朵
+ for(let j=0;j<900;j++){
+  const a=rand()*2*PI;
+
+  const r=Math.sqrt(rand())*(
+   i===1?5:10
+  );
+
+  const x=r*cos(a);
+  const z=r*sin(a);
+  const y=height(i,x,z);
+
+  if(Math.abs(x-.65*sin(z*.67))<1.1){
+   continue;
+  }
+
+  for(let b=-1;b<=1;b++){
+   M(
+    group,4,
+    i===2
+     ?0xe5c15d
+     :b?0x6eaa49:0xbddb61,
+    x+b*.063,
+    y+.088,z,
+    .043,
+    .18+rand()*.25,
+    .041
+   ).rotation.z=-.42*b;
+  }
+
+  if(rand()<.145){
+   for(let n=0;n<5;n++){
+    R(
+     group,
+     [white,0xffbd55,0xf1799b][j%3],
+     x+.068*cos(n*1.257),
+     y+.26,
+     z+.068*sin(n*1.257),
+     .056,.044,.056
+    );
+   }
+
+   R(
+    group,gold,
+    x,y+.28,z,
+    .056,.048,.056
+   );
+  }
+ }
+
+ // 海岸石群
+ for(let j=0;j<24;j++){
+  const a=(j-12)*.218;
+  const r=12.6+rand();
+
+  const x=sin(a)*r;
+  const z=-cos(a)*r;
+
+  wall(i,x,z,1.7,1);
+
+  R(
+   group,
+   i===1?0x718d99:0x5e7485,
+   x,.05,z,
+   .7+rand(),
+   .45+rand()*1.25,
+   .95
+  );
+ }
+
+ // 碼頭
+ for(let j=0;j<17;j++){
+  B(
+   group,0xb77b50,
+   0,.813,9.83+j*.31,
+   2.44,.16,.29
+  );
+ }
+
+ for(let j of [-1,1]){
+  for(let z=10;z<=15;z+=2){
+   C(
+    group,wood,
+    j*1.12,.58,z,
+    .109,1.58
+   );
+
+   C(
+    group,white,
+    j*1.12,1.21,z,
+    .113,.1
+   );
+  }
+
+  wall(i,j*1.12,12.3,.13,2.55);
+  wall(i,j*.98,14.2,.13);
+ }
+
+ const base=height(i,0,-8);
+
+ // 櫻花露營區
+ if(i===0){
+  wall(i,0,-8,2.1,1.8);
+
+  for(let j of [-1,1]){
+   B(
+    group,0xffe4ac,
+    j*.92,base+1,-8,
+    3.02,.14,3.54
+   ).rotation.z=-j*.89;
+  }
+
+  B(
+   group,wood,
+   0,base,-8,
+   4.1,.22,3.46
+  );
+
+  C(
+   group,wood,
+   0,base+1,-6.45,
+   .056,2.49
+  );
+
+ // 珊瑚島燈塔
+ }else if(i===1){
+  wall(i,0,-8,.85);
+
+  C(
+   group,white,
+   0,base+2.4,-8,
+   .8,5.1
+  );
+
+  for(const y of [1,3,5]){
+   C(
+    group,red,
+    0,base+y,-8,
+    .81,.64
+   );
+  }
+
+  C(
+   group,navy,
+   0,base+5.26,-8,
+   1.23,.17
+  );
+
+  C(
+   group,gold,
+   0,base+5.87,-8,
+   .64,1.08
+  );
+
+  M(
+   group,4,red,
+   0,base+6.63,-8,
+   1.05,.8,1.05
+  );
+
+ // 風力發電區
+ }else{
+  for(let j of [-1,1]){
+   wall(i,4*j,-7,1.52,1.05);
+   wall(i,7*j,-5.85,.2);
+  }
+
+  wall(i,0,-9.1,.2);
+
+  for(const x of [-7,0,7]){
+   const z=x?-5.85:-9.1;
+
+   C(
+    group,white,
+    x,4,z,
+    .153,7
+   );
+
+   const hub=G(
+    roots[i],
+    x,7.43,z+.2
+   );
+
+   mills.push(hub);
+
+   for(let j=0;j<3;j++){
+    const q=G(hub);
+
+    q.rotation.z=j*2*PI/3;
+
+    S(
+     q,white,
+     0,1.4,0,
+     .142,1.47,.078
+    ).rotation.z=.09;
+   }
+
+   S(
+    hub,red,
+    0,0,.09,
+    .23,.23,.23
+   );
+  }
+
+  for(let j of [-1,1]){
+   B(
+    group,white,
+    4*j,1.6,-7,
+    3,2,2
+   );
+
+   solar(group,4*j,3,-7);
+  }
+ }
+}
+
+// =======================================
+// 12. 遠山、雲朵、珊瑚與建築
+// =======================================
+
+const staticGroup=G(world);
+
+for(let i=0;i<68;i++){
+ const a=i*2.4;
+ const r=64+rand()*32;
+
+ const x=r*sin(a);
+ const z=r*cos(a);
+
+ const h=5+rand()*14;
+
+ R(
+  staticGroup,0x5c7991,
+  x,-1,z,
+  10,h,10
+ );
+
+ R(
+  staticGroup,0x648f80,
+  x,h*.57,z,
+  6,h*.38,6
+ );
+
+ for(let j=0;j<4;j++){
+  R(
+   staticGroup,0xfffcf5,
+   x+j*2,
+   17+rand()*2,
+   z,
+   4,1.76,3
+  );
+ }
+}
+
+for(let i=0;i<3;i++){
+ const group=landscapes[i];
+
+ for(let j=0;j<124;j++){
+  const a=j*2.4;
+  const r=13.4+rand()*5;
+
+  const x=r*cos(a);
+  const z=r*sin(a);
+
+  if(z>10&&Math.abs(x)<4)continue;
+
+  const c=[
+   0xf98572,
+   0xffbc67,
+   0xaa72aa,
+   0x27877b
+  ][j%4];
+
+  R(
+   group,0x436281,
+   x,-.18,z,
+   .26+rand()*.42,
+   .25+rand()*.46,
+   .44
+  );
+
+  for(let n=-2;n<=2;n++){
+   C(
+    group,c,
+    x+.12*n,.12,z,
+    .045,.33+rand()*.66
+   ).rotation.z=-n*.43;
+  }
+ }
+
+ for(let s of [-1,1]){
+  const x=7.85*s;
+  const z=4.25;
+  const y=height(i,x,z);
+
+  wall(i,x,z,1.23,1.08);
+
+  B(
+   group,white,
+   x,y+1.24,z,
+   2.34,2.5,1.93
+  );
+
+  for(const h of [.76,1.82]){
+   B(
+    group,navy,
+    x,y+h,z,
+    2.38,.69,1.97
+   );
+
+   for(let n=-1;n<=1;n++){
+    B(
+     group,0x77c9df,
+     x+n*.71,y+h,z,
+     .56,.46,2
+    );
+   }
+  }
+
+  B(
+   group,wood,
+   x,y+.68,z+1,
+   .71,1.46,.16
+  );
+
+  for(const j of [-1,1]){
+   B(
+    group,wood,
+    x+1.13*j,y+1.22,z+1,
+    .11,2.46,.16
+   );
+
+   B(
+    group,green,
+    x+.79*j,y+.42,z+1.06,
+    .61,.14,.21
+   );
+
+   for(let n=0;n<4;n++){
+    R(
+     group,n%2?gold:red,
+     x+j*(.56+n*.14),
+     y+.56,z+1.05,
+     .09,.115,.09
+    );
+   }
+  }
+
+  B(
+   group,navy,
+   x,y+2.5,z,
+   2.79,.18,2.46
+  );
+
+  if(i===2){
+   solar(group,x,y+3,z);
+  }else{
+   for(let j of [-1,1]){
+    B(
+     group,
+     i?0x248b91:0xc75649,
+     x+j*.7,y+2.89,z,
+     1.77,.21,2.55
+    ).rotation.z=-j*.54;
+   }
+  }
+ }
+}
+
+// =======================================
+// 13. 環形中央燈塔
+// =======================================
+
+R(
+ staticGroup,0x547080,
+ 0,-.6,0,
+ 4.1,2.1,3.9
+);
+
+C(
+ staticGroup,green,
+ 0,1.04,0,
+ 2.64,.62
+);
+
+for(let j=0;j<6;j++){
+ C(
+  staticGroup,
+  j%2?white:red,
+  0,1.83+j*.91,0,
+  1.18-j*.09,.94
+ );
+}
+
+C(staticGroup,navy,0,6.94,0,1.32,.28);
+
+C(
+ staticGroup,0xffdf77,
+ 0,7.75,0,.73,1.44
+);
+
+M(
+ staticGroup,4,navy,
+ 0,8.92,0,
+ 1.37,1.12,1.37
+);
+
+for(let j=0;j<48;j++){
+ const a=j*PI/24;
+
+ R(
+  staticGroup,
+  j%4?white:gold,
+  7.65*sin(a),
+  .08,
+  7.65*cos(a),
+  .14,.19,.14
+ );
+
+ if(j%6===0){
+  C(
+   staticGroup,navy,
+   .81*sin(a),
+   7.75,
+   .81*cos(a),
+   .056,1.42
+  );
+ }
+}
+
+batch(staticGroup);
+
+landscapes.forEach(batch);
+
+roots.forEach((p,i)=>{
+ const a=i*step;
+
+ p.rotation.y=a;
+
+ p.position.set(
+  -26*sin(a),
+  0,
+  -26*cos(a)
+ );
+
+ p.updateMatrixWorld(true);
+});
+
+// =======================================
+// 14. 海洋
+// =======================================
+
+const sea=add(
+ world,
+ new T.Mesh(
+  new T.PlaneGeometry(650,650),
+  new T.MeshLambertMaterial({
+   color:0x245b8c
+  })
+ )
+);
+
+sea.rotation.x=-PI/2;
+sea.position.y=-.05;
+
+{
+ const g=new T.PlaneGeometry(
+  112,112,256,256
+ ).rotateX(-PI/2);
+
+ const v=g.attributes.position;
+ const colors=[];
+
+ for(let j=0;j<v.count;j++){
+  const x=v.getX(j);
+  const z=v.getZ(j);
+
+  const r=Math.min(
+   hypot(x,z)+9,
+   ...roots.map(p=>
+    hypot(
+     x-p.position.x,
+     z-p.position.z
+    )
+   )
+  )+.23*sin(x*2-z);
+
+  const c=new T.Color(0x9aebd7)
+   .lerp(
+    new T.Color(0x1b99ab),
+    clamp((r-13)/5,0,1)
+   )
+   .lerp(
+    new T.Color(0x245b8c),
+    clamp((r-18)/8,0,1)
+   );
+
+  if(r<13)c.set(0xf5ffed);
+
+  c.multiplyScalar(
+   .96+.07*rand()+.046*sin(z*2+x)
+  );
+
+  colors.push(c.r,c.g,c.b);
+ }
+
+ g.setAttribute(
+  "color",
+  new T.Float32BufferAttribute(colors,3)
+ );
+
+ add(
+  world,
+  new T.Mesh(
+   g,
+   new T.MeshLambertMaterial({
+    vertexColors:true
+   })
+  )
+ ).receiveShadow=true;
+}
+
+const waves=new T.InstancedMesh(
+ shapes[0],
+ new T.MeshBasicMaterial({
+  color:0xe2fffa,
+  transparent:true,
+  opacity:.68
+ }),
+ 560
+);
+
+world.add(waves);
+
+const dummy=new T.Object3D();
+
+const ripples=Array.from(
+ {length:560},
+ ()=>[
+  rand()*94-47,
+  rand()*94-47,
+  rand()*6
+ ]
+);
+
+// =======================================
+// 15. 船隻建模
+// =======================================
+
+function ship(c){
+ const p=G(world);
+
+ S(p,navy,0,.22,0,2.88,.61,1.17);
+ S(p,c,0,.49,0,2.89,.45,1.18);
+
+ B(p,white,0,.83,0,4.69,.17,1.8);
+
+ B(p,white,-1.15,1.5,0,1.74,1.28,1.48);
+ B(p,navy,-1.15,1.69,0,1.79,.53,1.52);
+
+ for(let j=-1;j<=1;j++){
+  B(
+   p,0x85d8dc,
+   -1.15+.54*j,1.7,0,
+   .45,.39,1.56
+  );
+ }
+
+ B(p,c,-1.15,2.19,0,2,.15,1.74);
+
+ C(p,navy,-1.55,2.5,0,.16,.66);
+ C(p,red,-1.55,2.64,0,.17,.15);
+
+ for(let j of [-1,1]){
+  for(let x=-1;x<=1;x++){
+   S(
+    p,navy,
+    x*1.15,.64,j*1.07,
+    .19,.2,.082
+   );
+  }
+ }
+
+ batch(p);
+
+ return p;
+}
+
+const ferry=ship(red);
+const recycle=ship(green);
+
+roots[1].add(recycle);
+
+recycle.position.set(-14,0,1.5);
+recycle.rotation.y=PI/2;
+recycle.scale.setScalar(1.35);
+
+solar(recycle,-1.13,2.58,0);
+
+for(const j of [-1,1]){
+ C(
+  recycle,white,
+  1.52,1.86,j*.55,
+  .2,1.85
+ );
+
+ C(
+  recycle,red,
+  1.52,2.41,j*.55,
+  .21,.27
+ );
+}
+
+friends.forEach(a=>{
+ a.p.visible=false;
+});
+
+const petals=new T.InstancedMesh(
+ shapes[3],
+ new T.MeshBasicMaterial({
+  color:0xffcee0
+ }),
+ 140
+);
+
+roots[0].add(petals);
+
+// =======================================
+// 16. 遊戲任務資料
+// =======================================
+
+const plans=[
+ [
+  ["寶特瓶",-5,4],
+  ["廢紙",4,4],
+  ["香蕉皮",6,-2],
+  ["塑膠桶",-6,-2],
+  ["紙類桶",-3,-4],
+  ["廚餘桶",3,-4],
+  ["阿森",0,-1]
+ ],
+ [
+  ["塑膠袋",-5,5],
+  ["空鋁罐",7,2],
+  ["受困海龜",4,-5],
+  ["回收船",-10,1.5],
+  ["小藍",-2,-3]
+ ],
+ [
+  ["照明站",-5,3],
+  ["待機站",5,2],
+  ["配電站",2,-4],
+  ["晴晴",-3,-3]
+ ]
+];
+
+const keys=new Set();
+const touch=new Map();
+const ray=new T.Raycaster();
+const focus=new V(0,1,0);
+const clock=new T.Clock();
+
+let level=-1;
+let items=[];
+let bank=[];
+
+let points=0;
+let hits=0;
+let review=[];
+
+let bag=null;
+let quiz=null;
+let dest=null;
+let trip=null;
+
+let running=false;
+let speed=0;
+let cycle=0;
+let blend=0;
+
+let closeup=false;
+let wide=true;
+
+let angle=-.41;
+let elev=.65;
+let want=90;
+let distance=90;
+
+let timer;
+let ac;
+let muted=false;
+
+const gap=(a,b)=>
+ hypot(a.x-b.x,a.z-b.z);
+
+const active=()=>
+ level>=0&&
+ !box.open&&
+ !trip&&
+ !wardrobe.open;
+
+const islands=plans.map(()=>({
+ items:[],
+ bag:null,
+ q:0,
+ deck:null,
+ tries:0,
+ wrong:-1
+}));
+
+let state;
+let route=[];
+let quiet=false;
+
+const count=a=>
+ a.items.slice(0,3)
+ .filter(o=>o.done).length;
+
+const total=()=>islands.reduce(
+ (n,a)=>n+count(a)*5+Number(!!a.bag),
+ 0
+);
+
+const badges=()=>islands.filter(
+ a=>count(a)===3
+).length;
+
+const allDone=()=>islands.every(
+ a=>count(a)===3&&a.q===2
+);
+
+const pickup=o=>
+ level===0&&o.j<3||
+ level===1&&o.j<2;
+
+function near(){
+ return items.filter(
+  o=>!o.done&&o!==bag&&gap(o,P)<1.78
+ ).sort(
+  (a,b)=>gap(P,a)-gap(P,b)
+ )[0];
+}
+
+function button(
+ label,
+ fn,
+ gold=false,
+ parent=$("answers")
+){
+ const b=document.createElement("button");
+
+ b.textContent=label;
+ b.onclick=fn;
+
+ if(gold)b.className="gold";
+
+ parent.append(b);
+
+ return b;
+}
+
+function say(s){
+ clearTimeout(timer);
+
+ $("msg").textContent=s;
+
+ timer=setTimeout(()=>{
+  $("msg").textContent="";
+ },2600);
+}
+
+// =======================================
+// 17. 遊戲音效
+// =======================================
+
+function beep(ok=true){
+ const A=window.AudioContext||
+  window.webkitAudioContext;
+
+ if(muted||!A)return;
+
+ try{
+  ac??=new A();
+
+  ac.resume().catch(()=>{});
+
+  const o=ac.createOscillator();
+  const g=ac.createGain();
+  const t=ac.currentTime;
+
+  o.type="triangle";
+  o.frequency.value=ok?520:330;
+
+  o.frequency.exponentialRampToValueAtTime(
+   ok?880:160,
+   t+.16
+  );
+
+  g.gain.value=.065;
+
+  g.gain.exponentialRampToValueAtTime(
+   .001,t+.22
+  );
+
+  o.connect(g);
+  g.connect(ac.destination);
+
+  o.start();
+  o.stop(t+.24);
+ }catch{}
+}
+
+$("sound").onclick=()=>{
+ muted=!muted;
+
+ $("sound").textContent=
+  muted?"音效 關":"音效 開";
+
+ beep();
+};
+
+$("reset").onclick=()=>{
+ if(
+  level<0||
+  confirm("重新開始遊戲？已儲存的穿搭會保留。")
+ ){
+  location.reload();
+ }
+};
+
+function modal(title,text){
+ feel("think",1.3);
+
+ keys.clear();
+ touch.clear();
+
+ dest=quiz=null;
+ speed=0;
+
+ $("title").textContent=title;
+ $("story").textContent=text;
+
+ $("answers").replaceChildren();
+
+ $("feedback").textContent="";
+ $("hint").textContent="";
+
+ if(!box.open)box.showModal();
+
+ box.scrollTop=0;
+}
+
+box.oncancel=e=>e.preventDefault();
+
+function feedback(text,ok){
+ feel(ok?"joy":"sad");
+
+ $("feedback").textContent=text;
+
+ $("feedback").style.color=
+  ok?"#247148":"#b03e32";
+
+ beep(ok);
+}
+
+// =======================================
+// 18. CSV 題庫
+// =======================================
+
+function csv(s){
+ let rows=[];
+ let row=[];
+ let v="";
+ let quoted=false;
+
+ s=s.replace(/^\uFEFF/,"")+"\n";
+
+ for(let i=0;i<s.length;i++){
+  const c=s[i];
+
+  if(c==='"'){
+   if(quoted&&s[i+1]==='"'){
+    v+='"';
+    i++;
+   }else{
+    quoted=!quoted;
+   }
+
+  }else if(
+   !quoted&&(c===","||c==="\n")
+  ){
+   row.push(v.trim());
+
+   v="";
+
+   if(c==="\n"){
+    if(row[0])rows.push(row);
+
+    row=[];
+   }
+  }else if(c!=="\r"){
+   v+=c;
+  }
+ }
+
+ const fields=rows.shift()||[];
+
+ return rows.map(r=>
+  Object.fromEntries(
+   fields.map(
+    (k,i)=>[k,r[i]||""]
+   )
+  )
+ );
+}
+
+fetch("data/questions.csv",{
+ cache:"no-store"
+})
+.then(r=>{
+ if(!r.ok)throw Error();
+ return r.text();
+})
+.then(s=>{
+ bank=csv(s).filter(q=>
+  q.question&&
+  q.a&&q.b&&q.c&&q.d&&
+  /^[ABCD]$/i.test(q.answer)
+ );
+
+ if(
+  bank.length<10||
+  [1,2,3].some(i=>
+   bank.filter(q=>+q.level===i).length<2
+  )
+ ){
+  throw Error();
+ }
+
+ $("start").disabled=false;
+ $("start").textContent="開始巡航";
+})
+.catch(()=>{
+ $("start").textContent="找不到可用題庫";
+
+ $("msg").textContent=
+  "請用 Live Server 開啟，確認 data/questions.csv 至少十題，每關至少兩題。";
+});
+
+function shuffle(a){
+ a=[...a];
+
+ for(let i=a.length-1;i>0;i--){
+  const j=Math.floor(
+   Math.random()*(i+1)
+  );
+
+  [a[i],a[j]]=[a[j],a[i]];
+ }
+
+ return a;
+}
+
+// =======================================
+// 19. 任務介面
+// =======================================
+
+function hud(){
+ $("score").textContent=
+  points+"/60 分　"+
+  hits+"/6 題　環保 "+
+  total()+"/45　徽章 "+
+  badges()+"/3";
+
+ $("tasks").replaceChildren();
+
+ if(level<0||trip)return;
+
+ $("tip").textContent=bag
+  ?"攜帶 "+bag.name+" → "+
+   (level?"回收船":items[bag.j+3].name)+
+   "，按 E 投放。"
+  :allDone()
+  ?"到任一碼頭結算。"
+  :"點目標導航，抵達按 E。按 C 可以換裝。";
+
+ for(const o of [
+  items.at(-1),
+  ...items.slice(0,-1)
+ ]){
+  const b=button(
+   (o.done?"✓ ":o===bag?"攜帶 ":"")+
+   o.name,
+   ()=>fly(o),
+   o.exit,
+   $("tasks")
+  );
+
+  b.disabled=o.done||o===bag;
+
+  o.m.visible=
+   o.npc||
+   level===2||
+   !o.done&&o!==bag;
+ }
+}
+
+// =======================================
+// 20. 島嶼任務物件
+// =======================================
+
+function enter(i){
+ level=i;
+ state=islands[i];
+ items=state.items;
+ bag=state.bag;
+
+ trip=dest=null;
+ route=[];
+ quiet=false;
+ speed=0;
+
+ keys.clear();
+
+ const root=roots[i];
+
+ root.add(hero.p,eco);
+
+ P.set(0,.895,11.4);
+
+ hero.p.rotation.set(0,PI,0);
+
+ ferry.position.copy(
+  root.localToWorld(new V(0,0,16))
+ );
+
+ ferry.rotation.y=i*step;
+
+ document.querySelector("header").hidden=false;
+ $("lens").hidden=false;
+ $("bar").hidden=false;
+ $("cover").hidden=true;
+
+ feel("wow");
+
+ $("zone").textContent=names[i];
+
+ $("tags").replaceChildren();
+
+ $("go").hidden=false;
+ $("start").hidden=true;
+
+ if(!items.length){
+  const list=[
+   ...plans[i],
+   ["搭船",0,14.2]
+  ];
+
+  list.forEach(([name,x,z],j)=>{
+   const npc=j===list.length-2;
+   const exit=j===list.length-1;
+
+   const m=G(
+    root,x,
+    exit?.895:height(i,x,z),
+    z
+   );
+
+   const o={
+    name,x,z,j,npc,exit,m,
+    done:false
+   };
+
+   o.size=npc
+    ?[.83,.83]
+    :i===2
+    ?[1.89,1.32]
+    :i===1&&j===2
+    ?[1.29,1.3]
+    :j>=3
+    ?[.78,.78]
+    :[.77,.7];
+
+   items.push(o);
+
+   o.tag=button(
+    name,
+    ()=>near()===o?interact():fly(o),
+    false,
+    $("tags")
+   );
+
+   o.tag.className="tag";
+
+   if(npc){
+    m.add(friends[i].p);
+
+    friends[i].p.visible=true;
+
+   }else if(exit){
+    for(const a of [-1,1]){
+     C(
+      m,wood,
+      a*.98,.4,0,
+      .082,.8
+     );
+
+     S(
+      m,gold,
+      a*.98,.84,0,
+      .12,.16,.12
+     );
+    }
+
+   }else if(i===2||j>=3){
+    B(
+     m,
+     i===2
+      ?navy
+      :[blue,green,gold,green][j-3],
+     0,.46,0,
+     .72,.92,.72
+    );
+
+    B(
+     m,white,
+     0,.96,0,
+     .8,.12,.8
+    );
+
+    B(
+     m,
+     i===2?0x62eeba:navy,
+     0,.73,.37,
+     .49,.17,.038
+    );
+
+    if(i===2){
+     C(
+      m,navy,
+      0,1.27,0,
+      .06,.67
+     );
+
+     solar(m,0,1.64,0);
+    }
+
+   }else if(i===1&&j===2){
+    // 海龜
+    S(
+     m,green,
+     0,.24,0,
+     .58,.31,.68
+    );
+
+    S(
+     m,0x94ce67,
+     0,.25,.65,
+     .218,.21,.235
+    );
+
+    for(const a of [-1,1]){
+     S(
+      m,navy,
+      .09*a,.32,.85,
+      .028,.032,.02
+     );
+
+     for(const b of [-1,1]){
+      S(
+       m,0x80bd66,
+       a*.56,.18,b*.31,
+       .31,.086,.16
+      );
+     }
+    }
+
+    for(let a=-1;a<=1;a++){
+     B(
+      m,wood,
+      .19*a,.54,0,
+      .025,.028,1.1
+     );
+    }
+
+   }else if(!i&&j===2){
+    // 香蕉皮
+    for(let a=-2;a<=2;a++){
+     S(
+      m,gold,
+      .133*a,
+      .124+.043*a*a,
+      0,
+      .146,.12,.107
+     );
+    }
+
+   }else if(
+    (!i&&j===0)||
+    (i===1&&j===1)
+   ){
+    // 寶特瓶與鋁罐
+    C(
+     m,i?red:0x4ab7d1,
+     0,.27,0,
+     .163,.52
+    );
+
+    C(
+     m,white,
+     0,.27,0,
+     .168,.195
+    );
+
+    C(
+     m,i?white:blue,
+     0,.553,0,
+     i?.16:.079,.083
+    );
+
+   }else{
+    // 廢紙與塑膠袋
+    B(
+     m,white,
+     0,.165,0,
+     .63,.135,.48
+    ).rotation.z=.24;
+   }
+  });
+
+ }else{
+  for(const o of items){
+   $("tags").append(o.tag);
+  }
+ }
+
+ follow();
+ hud();
+
+ say(
+  "抵達"+names[i]+
+  "　行動 "+count(state)+"/3"+
+  "　答題 "+state.q+"/2"
+ );
+}
+
+// =======================================
+// 21. 遊戲開始說明
+// =======================================
+
+$("start").onclick=()=>{
+ modal(
+  "Eco 的三島委託",
+  "歡迎來到潮汐群島！\n\n"+
+  "島上的居民正在等待你的幫助。\n"+
+  "你可以自由搭船、探索和更換服裝。\n\n"+
+  "WASD 或方向鍵移動\n"+
+  "Z 走路，X 跑步\n"+
+  "E 撿拾或互動\n"+
+  "C 開啟衣櫃\n\n"+
+  "撿起垃圾 +1，投對回收桶 +4。\n"+
+  "救援或節能任務 +5。\n\n"+
+  "每位關主抽兩題，首次答對 10 分，補答 5 分。\n"+
+  "完成九項任務與六題後，到碼頭結算。"
+ );
+
+ button(
+  "登上櫻林島",
+  ()=>{
+   box.close();
+   beep();
+   enter(0);
+  },
+  true
+ );
+};
+
+// =======================================
+// 22. 自由搭船
+// =======================================
+
+function dock(){
+ modal(
+  "自由航線",
+  islands.map((a,i)=>
+   names[i]+
+   "　行動 "+count(a)+"/3"+
+   "　答題 "+a.q+"/2"+
+   (a.bag?"　寄存 "+a.bag.name:"")
+  ).join("\n")+
+  "\n\n未完成任務也可以自由離島。"
+ );
+
+ names.forEach((name,i)=>{
+  if(i===level)return;
+
+  button(
+   "前往"+name,
+   ()=>{
+    box.close();
+
+    trip={
+     t:0,
+     to:i,
+     start:hero.p.getWorldPosition(new V()),
+     arc:(i-level+3)%3===1?step:-step
+    };
+
+    world.add(hero.p,eco);
+
+    P.copy(trip.start);
+
+    wide=closeup=false;
+
+    angle=.45;
+    elev=.38;
+    want=11;
+
+    feel("wow");
+
+    $("go").hidden=true;
+
+    $("tasks").replaceChildren();
+
+    $("tip").textContent=
+     "航行中　"+names[level]+" → "+name;
+
+    beep();
+   },
+   true
+  );
+ });
+
+ if(allDone()){
+  button("結算成績",finish,true);
+ }
+
+ button("留在本島",()=>box.close());
+}
+
+// =======================================
+// 23. 撿拾與任務獎勵
+// =======================================
+
+function complete(o){
+ const add=o===bag?4:5;
+
+ o.done=true;
+
+ if(o===bag){
+  state.bag=bag=null;
+ }
+
+ box.close();
+
+ feel("joy");
+
+ beep();
+ hud();
+
+ say(
+  o.name+" 完成　+"+add+
+  (
+   count(state)===3
+    ?"　獲得"+names[level]+"徽章！"
+    :""
+  )
+ );
+}
+
+function interact(){
+ if(!active())return;
+
+ const o=near();
+
+ if(!o){
+  return say("請先靠近目標。");
+ }
+
+ dest=null;
+ route=[];
+
+ if(o.exit)return dock();
+ if(o.npc)return ask(o);
+ if(level===2)return machine(o);
+
+ if(level===1&&o.j===2){
+  modal(
+   "海龜受困了",
+   "海龜被廢棄漁網纏住，你會怎麼做？"
+  );
+
+  button(
+   "保持距離，通報位置給救援隊",
+   ()=>{
+    modal(
+     "救援隊收到座標",
+     "專業人員已經移除漁網，海龜可以回到大海了。"
+    );
+
+    button(
+     "目送海龜離開",
+     ()=>complete(o),
+     true
+    );
+   }
+  );
+
+  button(
+   "自己跳下去拆漁網",
+   ()=>feedback(
+    "請留在安全位置，交給專業人員。",
+    false
+   )
+  );
+
+  button(
+   "稍後再來",
+   ()=>box.close()
+  );
+
+  return;
+ }
+
+ if(o.j<3){
+  if(bag){
+   return say("請先送出"+bag.name);
+  }
+
+  state.bag=bag=o;
+
+  feel("wow");
+  beep();
+  hud();
+
+  say(
+   "撿起"+o.name+"　環保值 +1"
+  );
+
+  return;
+ }
+
+ if(!bag){
+  return say("請先撿拾物品。");
+ }
+
+ if(level===0&&o.j!==bag.j+3){
+  feel("sad");
+  beep(false);
+
+  return say("分類錯誤，請再想想材質。");
+ }
+
+ complete(bag);
+}
+
+$("go").onclick=interact;
+
+// =======================================
+// 24. 能源管理任務
+// =======================================
+
+function machine(o){
+ if(o.j<2){
+  const labels=o.j===0
+   ?[
+    "無人教室",
+    "使用中的閱覽室",
+    "空會議室"
+   ]
+   :[
+    "閒置投影機",
+    "運作中的急救設備",
+    "閒置展示機"
+   ];
+
+  const on=[true,true,true];
+
+  modal(
+   o.name,
+   "關閉閒置設備，保留有人使用或必要的設備。"
+  );
+
+  labels.forEach((name,i)=>{
+   const b=button(
+    name+"　開",
+    ()=>{
+     on[i]=!on[i];
+
+     b.textContent=
+      name+(on[i]?"　開":"　關");
+    }
+   );
+  });
+
+  button(
+   "確認設定",
+   ()=>{
+    if(!on[0]&&on[1]&&!on[2]){
+     complete(o);
+    }else{
+     feedback(
+      "中間的設備仍有用途，請檢查其他兩項。",
+      false
+     );
+    }
+   },
+   true
+  );
+
+ }else{
+  modal(
+   "太陽能分配站",
+   "共有 6 單位能源。\n"+
+   "醫療站需要 3 單位。\n"+
+   "公共照明需要 2 單位。\n"+
+   "廣告看板停用。\n"+
+   "剩餘 1 單位存入電池。"
+  );
+
+  const a=[0,0,0];
+
+  const left=()=>
+   6-a.reduce((s,x)=>s+x,0);
+
+  const update=()=>{
+   $("hint").textContent=
+    "電池剩餘 "+left()+" 單位";
+  };
+
+  [
+   "醫療站",
+   "公共照明",
+   "廣告看板"
+  ].forEach((name,i)=>{
+   const row=document.createElement("div");
+
+   row.className="row";
+
+   $("answers").append(row);
+
+   const label=document.createElement("span");
+
+   row.append(label);
+
+   function change(d){
+    if(a[i]+d>=0&&left()>=d){
+     a[i]+=d;
+    }
+
+    label.textContent=name+"　"+a[i];
+
+    update();
+   }
+
+   button("−",()=>change(-1),false,row);
+   button("＋",()=>change(1),false,row);
+
+   change(0);
+  });
+
+  button(
+   "送出配電",
+   ()=>{
+    if(a.join()==="3,2,0"){
+     complete(o);
+    }else{
+     feedback(
+      "請再核對三個設施的需求。",
+      false
+     );
+    }
+   },
+   true
+  );
+ }
+
+ button("返回地圖",()=>box.close());
+}
+
+// =======================================
+// 25. 關主答題
+// =======================================
+
+function ask(npc){
+ quiet=true;
+
+ const a=state;
+
+ if(a.q>=2)return;
+
+ a.deck??=shuffle(
+  bank.filter(
+   q=>+q.level===level+1
+  )
+ ).slice(0,2).map(q=>({
+  q,
+  opts:shuffle(["a","b","c","d"])
+ }));
+
+ const {q,opts}=a.deck[a.q];
+
+ const right=q.answer.toLowerCase();
+
+ modal(
+  npc.name+"　"+(a.q+1)+" / 2",
+  q.question
+ );
+
+ const bs=opts.map((k,i)=>
+  button(
+   "ABCD"[i]+"　"+q[k],
+   ()=>answer(i)
+  )
+ );
+
+ if(a.wrong>=0){
+  bs[a.wrong].disabled=true;
+ }
+
+ const help=button(
+  "請 Eco 提示",
+  ()=>{
+   feel("think");
+
+   $("hint").textContent=
+    "Eco　"+
+    (q.hint||"再仔細閱讀題目吧！");
+  }
+ );
+
+ const later=button(
+  "稍後再答",
+  ()=>{
+   quiz=null;
+
+   box.close();
+  }
+ );
+
+ function answer(j){
+  if(!quiz||bs[j].disabled)return;
+
+  const ok=opts[j]===right;
+
+  bs[j].disabled=true;
+
+  if(!ok&&!a.tries){
+   a.tries=1;
+   a.wrong=j;
+
+   feedback(
+    "還有一次機會，可以請 Eco 提示。",
+    false
+   );
+
+   return;
+  }
+
+  quiz=null;
+
+  later.remove();
+  help.remove();
+
+  const add=ok
+   ?a.tries?5:10
+   :0;
+
+  if(ok){
+   points+=add;
+   hits++;
+  }else{
+   review.push(
+    q.explanation||q.question
+   );
+  }
+
+  a.q++;
+  a.tries=0;
+  a.wrong=-1;
+
+  npc.done=a.q===2;
+
+  bs.forEach((b,i)=>{
+   b.disabled=true;
+
+   if(opts[i]===right){
+    b.style.background="#347658";
+    b.style.opacity=1;
+   }
+  });
+
+  feedback(
+   (
+    ok
+     ?"答對了！＋"+add+" 分"
+     :"正解是「"+q[right]+"」"
+   )+"\n"+(q.explanation||""),
+   ok
+  );
+
+  hud();
+
+  button(
+   npc.done?"回到島上":"下一題",
+   ()=>npc.done?box.close():ask(npc),
+   true
+  );
+ }
+
+ quiz=answer;
+}
+
+// =======================================
+// 26. 結算畫面
+// =======================================
+
+function finish(){
+ let best=points;
+
+ try{
+  best=Math.max(
+   points,
+   +localStorage.getItem(
+    "earthGuardiansBest"
+   )||0
+  );
+
+  localStorage.setItem(
+   "earthGuardiansBest",
+   best
+  );
+ }catch{}
+
+ P.set(0,0,0);
+
+ $("tags").replaceChildren();
+
+ items=[];
+ level=-1;
+ dest=null;
+
+ $("go").hidden=true;
+ $("walk").hidden=true;
+ $("run").hidden=true;
+ $("dress").hidden=true;
+
+ full();
+ hud();
+ beep(hits>=4);
+
+ $("zone").textContent=
+  hits>=4?"復甦成功":"繼續加油";
+
+ $("tip").textContent=
+  "巡航結束，按重玩可以重新抽題。";
+
+ modal(
+  hits>=4
+   ?"三島重獲新生"
+   :"還差 "+(4-hits)+" 題就成功了",
+
+  "環保值 45/45\n"+
+  "已收集三枚徽章\n"+
+  "答對 "+hits+" / 6 題\n\n"+
+  "本輪 "+points+" 分\n"+
+  "最高 "+best+" 分\n"+
+  (
+   review.length
+    ?"\n學習回顧\n"+review.join("\n")
+    :"\n六題全對！"
+  )
+ );
+
+ feel(hits>=4?"joy":"sad",4);
+
+ button(
+  "再玩一次",
+  ()=>location.reload(),
+  true
+ );
+
+ button("回看群島",()=>box.close());
+}
+
+// =======================================
+// 27. 攝影機設定
+// =======================================
+
+function follow(){
+ wide=closeup=false;
+
+ angle=-.29;
+ elev=.246;
+ want=5.65;
+
+ $("wide").textContent="全景";
+}
+
+function full(){
+ wide=true;
+ closeup=false;
+
+ angle=.06;
+ elev=1.15;
+
+ want=94/Math.min(cam.aspect,1);
+
+ $("wide").textContent=
+  level<0?"全景":"跟隨";
+}
+
+function zoom(f){
+ want=clamp(
+  want*f,
+  closeup?.72:3.1,
+  Math.max(130,105/cam.aspect)
+ );
+}
+
+$("closeup").onclick=()=>{
+ if(!active())return;
+
+ if(closeup)return follow();
+
+ follow();
+
+ closeup=true;
+ dest=null;
+
+ angle=hero.p.rotation.y+.13;
+ elev=.08;
+ want=1.19;
+
+ feel("joy",.8);
+};
+
+$("plus").onclick=()=>zoom(.8);
+$("minus").onclick=()=>zoom(1.25);
+
+$("wide").onclick=()=>{
+ if(!trip){
+  wide&&level>=0?follow():full();
+ }
+};
+
+$("home").onclick=()=>{
+ if(!trip){
+  level<0?full():follow();
+ }
+};
+
+function mode(run){
+ running=run;
+
+ $("run").classList.toggle("gold",run);
+ $("walk").classList.toggle("gold",!run);
+}
+
+$("walk").onclick=()=>mode(false);
+$("run").onclick=()=>mode(true);
+
+// =======================================
+// 28. 碰撞偵測
+// =======================================
+
+function free(x,z){
+ if(
+  hypot(x,z)>10.85&&
+  !(
+   Math.abs(x)<.62&&
+   z>9.6&&
+   z<=14.52
+  )
+ ){
+  return false;
+ }
+
+ for(const [a,b,w,d] of walls[level]){
+  if(
+   Math.abs(x-a)<=w&&
+   Math.abs(z-b)<=d
+  ){
+   return false;
+  }
+ }
+
+ for(const o of items){
+  if(
+   !o.exit&&
+   o.m.visible&&
+   Math.abs(x-o.x)<=o.size[0]&&
+   Math.abs(z-o.z)<=o.size[1]
+  ){
+   return false;
+  }
+ }
+
+ return true;
+}
+
+function clear(a,b){
+ const n=Math.ceil(gap(a,b)/.06);
+
+ for(let j=1;j<=n;j++){
+  if(!free(
+   mix(a.x,b.x,j/n),
+   mix(a.z,b.z,j/n)
+  )){
+   return false;
+  }
+ }
+
+ return true;
+}
+
+// =======================================
+// 29. 自動尋路
+// =======================================
+
+function fly(o){
+ if(!active())return;
+
+ keys.clear();
+
+ dest=null;
+ route=[];
+
+ if(wide||closeup)follow();
+
+ const q=[{
+  x:P.x,
+  z:P.z,
+  prev:null
+ }];
+
+ const seen=new Set();
+
+ for(let i=0;i<q.length;i++){
+  let p=q[i];
+
+  if(gap(o,p)<(
+   o.exit?.51:o.m?1.47:.21
+  )){
+   while(p.prev){
+    route.push(p);
+    p=p.prev;
+   }
+
+   route.reverse();
+
+   dest=o;
+
+   return;
+  }
+
+  for(const [dx,dz] of [
+   [0,1],[1,0],
+   [-1,0],[0,-1],
+   [1,1],[1,-1],
+   [-1,1],[-1,-1]
+  ]){
+   const x=p.x+dx*.25;
+   const z=p.z+dz*.25;
+
+   const k=
+    Math.round(x*4)*200+
+    Math.round(z*4);
+
+   if(seen.has(k)||!free(x,z)){
+    continue;
+   }
+
+   if(
+    dx&&dz&&
+    (!free(p.x,z)||!free(x,p.z))
+   ){
+    continue;
+   }
+
+   seen.add(k);
+
+   q.push({
+    x,z,
+    prev:p
+   });
+  }
+ }
+
+ say("這裡有障礙物，請點目標名稱。");
+}
+
+// =======================================
+// 30. 滑鼠及觸控
+// =======================================
+
+canvas.onwheel=e=>{
+ e.preventDefault();
+
+ zoom(
+  Math.exp(
+   clamp(e.deltaY,-170,170)*.0016
+  )
+ );
+};
+
+let dragged=false;
+
+function span(){
+ const [a,b]=touch.values();
+
+ return Math.max(
+  1,
+  hypot(a.x-b.x,a.y-b.y)
+ );
+}
+
+canvas.onpointerdown=e=>{
+ dragged=touch.size>0;
+
+ canvas.setPointerCapture(e.pointerId);
+
+ touch.set(e.pointerId,{
+  x:e.clientX,
+  y:e.clientY,
+  sx:e.clientX,
+  sy:e.clientY
+ });
+};
+
+canvas.onpointermove=e=>{
+ const p=touch.get(e.pointerId);
+
+ if(!p)return;
+
+ const x=e.clientX;
+ const y=e.clientY;
+
+ const d=touch.size===2?span():0;
+
+ if(hypot(x-p.sx,y-p.sy)>5){
+  dragged=true;
+ }
+
+ if(touch.size===1&&dragged){
+  angle-=(x-p.x)*.007;
+
+  elev=clamp(
+   elev+(y-p.y)*.005,
+   .04,1.48
+  );
+ }
+
+ p.x=x;
+ p.y=y;
+
+ if(d)zoom(d/span());
+};
+
+canvas.onpointercancel=e=>{
+ touch.delete(e.pointerId);
+};
+
+canvas.onpointerup=e=>{
+ if(
+  !touch.delete(e.pointerId)||
+  touch.size||
+  dragged||
+  !active()
+ ){
+  return;
+ }
+
+ const r=canvas.getBoundingClientRect();
+
+ ray.setFromCamera({
+  x:(e.clientX-r.left)*2/r.width-1,
+  y:1-(e.clientY-r.top)*2/r.height
+ },cam);
+
+ const h=ray.intersectObject(
+  lands[level],false
+ )[0];
+
+ if(!h)return;
+
+ const {x,z}=
+  roots[level].worldToLocal(h.point);
+
+ if(Math.abs(x)<1.35&&z>10){
+  return fly(items.at(-1));
+ }
+
+ if(hypot(x,z)>10.85){
+  return say(
+   "請在島上移動，跨海需到碼頭搭船。"
+  );
+ }
+
+ fly({x,z});
+};
+
+// =======================================
+// 31. 鍵盤操作
+// =======================================
+
+window.onkeydown=e=>{
+ const k=e.key.toLowerCase();
+
+ if(wardrobe.open)return;
+
+ if(
+  k==="c"&&
+  !e.repeat&&
+  active()
+ ){
+  $("dress").click();
+  return;
+ }
+
+ if(box.open){
+  const i="abcd1234".indexOf(k);
+
+  if(quiz&&i>=0&&!e.repeat){
+   e.preventDefault();
+
+   quiz(i%4);
+  }
+
+  return;
+ }
+
+ if(!active())return;
+
+ if(k==="z"||k==="x"){
+  mode(k==="x");
+ }
+
+ if([
+  "w","s","a","d",
+  "arrowleft","arrowright",
+  "arrowup","arrowdown"
+ ].includes(k)){
+  e.preventDefault();
+
+  if(wide||closeup)follow();
+
+  keys.add(k);
+
+  dest=null;
+ }
+
+ if(
+  (k==="e"||k===" ")&&
+  !e.repeat
+ ){
+  e.preventDefault();
+
+  interact();
+ }
+};
+
+window.onkeyup=e=>{
+ keys.delete(e.key.toLowerCase());
+};
+
+window.onblur=()=>{
+ keys.clear();
+ touch.clear();
+};
+
+// =======================================
+// 32. 環形航行動畫
+// =======================================
+
+const smooth=x=>{
+ x=clamp(x,0,1);
+
+ return x*x*(3-2*x);
+};
+
+function sail(dt){
+ trip.t+=dt;
+
+ const t=trip.t;
+
+ const a=smooth(t/.86);
+ const b=smooth((t-.86)/4.7);
+ const c=smooth((t-5.56)/1.14);
+
+ const yaw=step*level+trip.arc*b;
+
+ ferry.position.set(
+  -10*sin(yaw),
+  0,
+  -10*cos(yaw)
+ );
+
+ ferry.rotation.y=yaw;
+
+ const deck=new V(
+  .69*cos(yaw),
+  .92,
+  -.69*sin(yaw)
+ ).add(ferry.position);
+
+ const end=roots[trip.to]
+  .localToWorld(
+   new V(0,.895,11.4)
+  );
+
+ P.copy(trip.start)
+  .lerp(deck,a)
+  .lerp(end,c);
+
+ P.y+=
+  .31*sin(a*PI)+
+  .18*sin(c*PI);
+
+ hero.p.rotation.y=
+  yaw-Math.sign(trip.arc)*PI/2;
+
+ if(t>=6.7){
+  enter(trip.to);
+ }
+}
+
+// =======================================
+// 33. 玩家移動
+// =======================================
+
+function move(dt){
+ const key=(a,b)=>
+  +(keys.has(a)||keys.has(b));
+
+ const h=
+  key("d","arrowright")-
+  key("a","arrowleft");
+
+ const v=
+  key("s","arrowdown")-
+  key("w","arrowup");
+
+ let x=h*cos(angle)+v*sin(angle);
+ let z=v*cos(angle)-h*sin(angle);
+
+ if(dest){
+  while(
+   route.length&&
+   gap(P,route[0])<.015
+  ){
+   route.shift();
+  }
+
+  if(!route.length){
+   dest=null;
+
+  }else{
+   while(
+    route.length>1&&
+    clear(P,route[1])
+   ){
+    route.shift();
+   }
+
+   x=route[0].x-P.x;
+   z=route[0].z-P.z;
+  }
+ }
+
+ const len=hypot(x,z);
+
+ blend=damp(
+  blend,
+  running?1:0,
+  7,dt
+ );
+
+ const max=
+  (2.04+3*blend)*(bag?.88:1);
+
+ speed=damp(
+  speed,
+  len?max:0,
+  len?9:15,
+  dt
+ );
+
+ const old=P.clone();
+
+ if(len>.001){
+  const yaw=Math.atan2(x,z);
+
+  const delta=
+   yaw-hero.p.rotation.y;
+
+  hero.p.rotation.y+=
+   Math.atan2(
+    sin(delta),
+    cos(delta)
+   )*(1-Math.exp(-15*dt));
+
+  const d=Math.min(
+   speed*dt,
+   dest?len:Infinity
+  );
+
+  const n=Math.ceil(d/.045);
+
+  for(let j=0;j<n;j++){
+   const X=P.x+x*d/len/n;
+   const Z=P.z+z*d/len/n;
+
+   if(free(X,Z)){
+    P.x=X;
+    P.z=Z;
+
+   }else if(free(X,P.z)){
+    P.x=X;
+
+   }else if(free(P.x,Z)){
+    P.z=Z;
+   }
+  }
+
+  P.y=
+   P.z>9.75&&Math.abs(P.x)<.8
+    ?.895
+    :height(level,P.x,P.z);
+ }
+
+ const traveled=gap(old,P);
+
+ cycle=(
+  cycle+traveled/(.926+blend*1.16)
+ )%1;
+
+ const npc=items.find(o=>o.npc);
+
+ if(gap(P,npc)>2){
+  quiet=false;
+ }
+
+ if(
+  !npc.done&&
+  !quiet&&
+  gap(P,npc)<1.54&&
+  (!dest||dest===npc)
+ ){
+  ask(npc);
+ }
+
+ const o=near();
+
+ $("go").textContent=!o
+  ?"互動 E"
+  :(
+   pickup(o)
+    ?"撿起"
+    :o.exit
+    ?"搭船"
+    :o.npc
+    ?"答題"
+    :o.j>=3
+    ?"投放"
+    :o.name
+  )+" E";
+
+ return clamp(
+  traveled/(dt*max||1),
+  0,1
+ );
+}
+
+// =======================================
+// 34. NPC 島民生活系統
+// =======================================
+
+// 每個關主都有自己的活動路線
+const trails=[
+ [
+  [0,-1],
+  [-2,1.8],
+  [-1,4.7],
+  [1.6,3.4],
+  [1.45,-1.8]
+ ],
+ [
+  [-2,-3],
+  [-4,-1],
+  [-1,3],
+  [3,2],
+  [1,-2]
+ ],
+ [
+  [-3,-3],
+  [-2,1],
+  [0,4],
+  [2.1,2],
+  [0,-1]
+ ]
+];
+
+function stroll(t,dt){
+
+ const n=items.find(o=>o.npc);
+
+ if(!n)return;
+
+ const a=friends[level];
+ const path=trails[level];
+
+ const d=gap(n,P);
+ const greet=d<3.25;
+
+ if(!n.walk){
+  n.walk={
+   next:1,
+   wait:.4,
+   phase:0,
+   power:0,
+   hello:0,
+   wave:0
+  };
+ }
+
+ const w=n.walk;
+
+ // 玩家靠近時主動打招呼
+ if(greet&&!w.hello){
+  w.wave=1.7;
+  w.hello=1;
+ }
+
+ if(d>3.8){
+  w.hello=0;
+ }
+
+ w.wave=Math.max(0,w.wave-dt);
+
+ let stride=0;
+ let yaw=a.p.rotation.y;
+
+ // 靠近玩家或玩家正在導航時等待
+ if(greet||dest===n){
+  yaw=Math.atan2(
+   P.x-n.x,
+   P.z-n.z
+  );
+
+ }else if(
+  !dest&&
+  !box.open&&
+  !closeup
+ ){
+  w.wait-=dt;
+
+  if(w.wait<=0){
+   const [x,z]=path[w.next];
+
+   const dx=x-n.x;
+   const dz=z-n.z;
+
+   const len=hypot(dx,dz);
+
+   if(len<.025){
+    // 到達目的地後短暫休息
+    w.next=(w.next+1)%path.length;
+
+    w.wait=1.2+level*.4;
+
+   }else{
+    yaw=Math.atan2(dx,dz);
+
+    stride=Math.min(
+     len,
+     dt*(.91+.12*level)
+    );
+
+    n.x+=dx*stride/len;
+    n.z+=dz*stride/len;
+
+    // 同步更新模型與碰撞位置
+    n.m.position.set(
+     n.x,
+     height(level,n.x,n.z),
+     n.z
+    );
+   }
+  }
+ }
+
+ // 平滑轉身
+ const diff=yaw-a.p.rotation.y;
+
+ a.p.rotation.y+=
+  Math.atan2(
+   sin(diff),
+   cos(diff)
+  )*(1-Math.exp(-9*dt));
+
+ // 步伐動畫
+ w.phase=(
+  w.phase+stride/1.02
+ )%1;
+
+ w.power=damp(
+  w.power,
+  stride>0?.73:0,
+  10,dt
+ );
+
+ pose(
+  a,
+  t+level,
+  w.phase,
+  w.power
+ );
+
+ // 揮手動畫
+ if(w.wave>0){
+  const q=sin(
+   PI*w.wave/1.7
+  );
+
+  const arm=a.arms[1];
+
+  arm.arm.rotation.z+=q*1.38;
+
+  arm.elbow.rotation.z=
+   q*(1.18+.36*sin(13*t));
+
+  a.head.rotation.z=.08*q;
+
+ }else{
+  a.arms[1].elbow.rotation.z=0;
+ }
+
+ // 島民自己的表情
+ faces[level+1](
+  t+.5,
+  w.wave>.2
+   ?"joy"
+   :box.open&&quiz
+   ?"think"
+   :"idle"
+ );
+}
+
+// =======================================
+// 35. 島嶼名稱標籤
+// =======================================
+
+const labels=names.map(name=>{
+ const el=document.createElement("span");
+
+ el.textContent=name;
+ el.className="tag";
+
+ el.style.cssText=
+  "background:#133e50d9;"+
+  "color:white;"+
+  "border-radius:20px;"+
+  "pointer-events:none";
+
+ $("view").append(el);
+
+ return el;
+});
+
+const tmp=new V();
+const line=new T.Line3();
+
+let amount=0;
+
+// =======================================
+// 36. 主動畫更新
+// =======================================
+
+function frame(){
+
+ const dt=Math.min(
+  .064,
+  clock.getDelta()
+ );
+
+ const t=clock.elapsedTime;
+
+ // 衣櫃開啟時暫停島上活動
+ if(wardrobe.open){
+  faces[0](t,"idle");
+
+  if(copy&&mirror){
+   copy.rotation.set(
+    0,
+    +$("turn").value*PI/180,
+    0
+   );
+
+   mirror.render(studio,lens);
+  }
+
+  requestAnimationFrame(frame);
+
+  return;
+ }
+
+ let walk=0;
+
+ if(trip){
+  sail(dt);
+
+ }else if(active()){
+  walk=move(dt);
+ }
+
+ amount=damp(
+  amount,
+  walk,
+  14,dt
+ );
+
+ if(amount<.001)amount=0;
+
+ hero.p.visible=
+  eco.visible=level>=0;
+
+ pose(
+  hero,
+  t,
+  cycle,
+  amount,
+  blend
+ );
+
+ // 主角表情
+ const em=
+  performance.now()<until
+   ?mood
+   :quiz?"think":"idle";
+
+ faces[0](t,em);
+
+ hero.head.rotation.z=
+  em==="think"
+   ?-.1
+   :em==="joy"
+   ?.088
+   :0;
+
+ hero.head.rotation.x+=
+  em==="sad"
+   ?.16
+   :em==="wow"
+   ?-.063
+   :0;
+
+ // 陪伴角色浮動
+ eco.position.set(
+  P.x+.7*cos(angle),
+  P.y+1.56+.088*sin(t*3),
+  P.z-.7*sin(angle)
+ );
+
+ eco.rotation.y=angle;
+
+ // 島民自主活動
+ if(level>=0&&!trip){
+  stroll(t,dt);
+ }
+
+ // 櫻花花瓣
+ for(let i=0;i<140;i++){
+  dummy.position.set(
+   10*sin(3*i)+sin(t+i),
+   5.8-(i*.81+t*.57)%5,
+   9*cos(i*1.72)
+  );
+
+  dummy.scale.set(
+   .043,.014,.07
+  );
+
+  dummy.rotation.set(
+   i+t,0,t*2+i
+  );
+
+  dummy.updateMatrix();
+
+  petals.setMatrixAt(
+   i,
+   dummy.matrix
+  );
+ }
+
+ petals.instanceMatrix.needsUpdate=true;
+
+ dummy.rotation.set(0,0,0);
+
+ // 風車動畫
+ for(const m of mills){
+  m.rotation.z=t*.79;
+ }
+
+ // 船隻隨海浪起伏
+ recycle.position.y=.05*sin(1.8*t);
+ ferry.position.y=.035*sin(1.8*t);
+
+ // 海面波光
+ ripples.forEach(([x,z,r],i)=>{
+  dummy.position.set(
+   x+.4*sin(t+r),
+   .022,
+   z
+  );
+
+  dummy.scale.set(
+   .37+r*.11,
+   .012,
+   .034+.027*sin(t*2+r)
+  );
+
+  dummy.updateMatrix();
+
+  waves.setMatrixAt(
+   i,
+   dummy.matrix
+  );
+ });
+
+ waves.instanceMatrix.needsUpdate=true;
+
+ // 鏡頭追蹤
+ distance=damp(
+  distance,
+  want,
+  7,dt
+ );
+
+ const center=wide
+  ?new V(0,1,0)
+  :hero.p
+   .getWorldPosition(new V())
+   .add(
+    new V(
+     0,
+     closeup?1.77:1.13,
+     0
+    )
+   );
+
+ const yaw=angle+(
+  wide
+   ?0
+   :trip
+   ?ferry.rotation.y
+   :level*step
+ );
+
+ world.fog.density=Math.min(
+  .014,
+  .28/distance
+ );
+
+ focus.lerp(
+  center,
+  1-Math.exp(-dt*11)
+ );
+
+ cam.position.set(
+  sin(yaw)*cos(elev),
+  sin(elev),
+  cos(yaw)*cos(elev)
+ ).multiplyScalar(distance).add(focus);
+
+ cam.lookAt(focus);
+
+ cam.updateMatrixWorld();
+
+ sun.target.position.set(
+  focus.x,0,focus.z
+ );
+
+ sun.position.copy(
+  sun.target.position
+ ).add(
+  new V(-17,29,16)
+ );
+
+ // 樹木鏡頭遮擋處理
+ line.set(
+  focus,
+  cam.position
+ );
+
+ for(const a of trees){
+  const c=a.getWorldPosition(
+   new V()
+  );
+
+  c.y+=3.29*a.scale.y;
+
+  line.closestPointToPoint(
+   c,true,tmp
+  );
+
+  a.visible=
+   wide||
+   tmp.distanceTo(c)>2.41*a.scale.y;
+ }
+
+ // 全景島名
+ labels.forEach((el,i)=>{
+  tmp.copy(roots[i].position);
+
+  tmp.y=5;
+
+  tmp.project(cam);
+
+  el.hidden=
+   !wide||
+   Math.abs(tmp.z)>1;
+
+  el.style.left=
+   (1+tmp.x)*50+"%";
+
+  el.style.top=
+   (1-tmp.y)*50+"%";
+ });
+
+ // 附近物品與人物名稱
+ for(const o of items){
+  o.m.getWorldPosition(tmp);
+
+  tmp.y+=
+   o.exit||o.npc||level===2
+    ?2.48
+    :1.29;
+
+  const behind=tmp.clone()
+   .sub(cam.position)
+   .dot(
+    focus.clone().sub(cam.position)
+   )<0;
+
+  tmp.project(cam);
+
+  o.tag.hidden=
+   behind||
+   wide||
+   closeup||
+   !!trip||
+   gap(P,o)>4.5&&dest!==o||
+   o.done||
+   o===bag||
+   Math.abs(tmp.x)>.9||
+   Math.abs(tmp.y)>.89||
+   Math.abs(tmp.z)>1||
+   (
+    !wide&&
+    !o.npc&&
+    Math.abs(tmp.x)<.27&&
+    Math.abs(tmp.y)<.56&&
+    gap(P,o)>1.8
+   );
+
+  o.tag.style.left=
+   (1+tmp.x)*50+"%";
+
+  o.tag.style.top=
+   (1-tmp.y)*50+"%";
+ }
+
+ renderer.render(world,cam);
+
+ requestAnimationFrame(frame);
+}
+
+// =======================================
+// 37. 啟動遊戲
+// =======================================
+
+ferry.position.set(0,0,-10);
+
+full();
+
+distance=want;
+
+frame();
+
+</script>
+</body>
+</html>
